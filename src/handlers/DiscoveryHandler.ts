@@ -3,17 +3,13 @@
  * Implements /.well-known/openid-configuration endpoint
  */
 
-import type {
-  DiscoveryHandler as IDiscoveryHandler,
-  Request,
-  Response,
-} from '../types/handlers.js'
+import type { Request, Response } from '../types/handlers.js'
 import type { DiscoveryDocument } from '../types/oidc.js'
 import type { OIDCPluginConfig } from '../types/config.js'
 import { ENDPOINTS, KEYCLOAK_ENDPOINTS, SUPPORTED } from '../constants.js'
 import { resolveIssuer } from '../utils/RequestUtil.js'
 
-export class DiscoveryHandler implements IDiscoveryHandler {
+export class DiscoveryHandler {
   private config: OIDCPluginConfig
   private issuer: string
   private basePath: string

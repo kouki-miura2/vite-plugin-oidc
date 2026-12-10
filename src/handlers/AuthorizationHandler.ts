@@ -3,11 +3,7 @@
  * Handles /authorize requests and manages the authorization flow
  */
 
-import type {
-  AuthorizationHandler as IAuthorizationHandler,
-  Request,
-  Response,
-} from '../types/handlers.js'
+import type { Request, Response } from '../types/handlers.js'
 import type {
   AuthorizationParams,
   ValidationResult,
@@ -22,7 +18,7 @@ import type {
 import { ValidationUtil } from '../utils/ValidationUtil.js'
 import { logger } from '../utils/Logger.js'
 
-export class AuthorizationHandler implements IAuthorizationHandler {
+export class AuthorizationHandler {
   private store: InMemoryStore
   private config: OIDCPluginConfig
   private users: UserAccount[]
@@ -86,20 +82,10 @@ export class AuthorizationHandler implements IAuthorizationHandler {
 
       // Check if this is a silent SSO check (from iframe)
       const isSilentCheck = this.isSilentSSOCheck(req)
-      console.log('Authorization - Is silent SSO check:', isSilentCheck)
 
       // Check if user is already authenticated (has session)
       const sessionId = this.getSessionFromRequest(req)
-      console.log('Authorization - Session ID from request:', sessionId)
       const session = sessionId ? this.store.getSession(sessionId) : null
-      console.log('Authorization - Session found:', session ? 'Yes' : 'No')
-      if (session) {
-        console.log('Authorization - Session details:', {
-          userId: session.userId,
-          expiresAt: session.expiresAt,
-          now: Date.now(),
-        })
-      }
 
       if (session) {
         // User is authenticated, generate authorization code and redirect
@@ -147,9 +133,6 @@ export class AuthorizationHandler implements IAuthorizationHandler {
         // User not authenticated
         if (isSilentCheck) {
           // For silent SSO checks, return an error instead of redirecting
-          console.log(
-            'Authorization - Silent SSO check failed, returning error',
-          )
           const oidcError = ValidationUtil.createErrorResponse(
             'login_required',
             'User authentication is required',
@@ -163,9 +146,6 @@ export class AuthorizationHandler implements IAuthorizationHandler {
           )
         } else {
           // For normal requests, redirect to login page
-          console.log(
-            'Authorization - No valid session found, redirecting to login',
-          )
           logger.debug('User not authenticated, redirecting to login', {
             endpoint: '/authorize',
             clientId: params.client_id,
@@ -233,13 +213,11 @@ export class AuthorizationHandler implements IAuthorizationHandler {
   private getSessionFromRequest(req: Request): string | null {
     // Extract session ID from cookie
     const cookieHeader = req.headers.cookie
-    console.log('Authorization - Cookie header:', cookieHeader)
     if (!cookieHeader) {
       return null
     }
 
     const cookies = this.parseCookies(cookieHeader as string)
-    console.log('Authorization - Parsed cookies:', cookies)
     return cookies['oidc_session'] || null
   }
 

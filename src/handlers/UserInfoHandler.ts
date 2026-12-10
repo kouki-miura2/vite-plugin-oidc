@@ -3,11 +3,7 @@
  * Handles /userinfo requests and returns user profile information
  */
 
-import type {
-  UserInfoHandler as IUserInfoHandler,
-  Request,
-  Response,
-} from '../types/handlers.js'
+import type { Request, Response } from '../types/handlers.js'
 import type { TokenValidationResult, OIDCError } from '../types/oidc.js'
 import type { InMemoryStore } from '../types/storage.js'
 import type {
@@ -20,7 +16,7 @@ import { ValidationUtil } from '../utils/ValidationUtil.js'
 import { logger } from '../utils/Logger.js'
 import { resolveIssuer } from '../utils/RequestUtil.js'
 
-export class UserInfoHandler implements IUserInfoHandler {
+export class UserInfoHandler {
   private store: InMemoryStore
   private config: OIDCPluginConfig
   private users: UserAccount[]

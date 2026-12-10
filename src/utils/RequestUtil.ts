@@ -30,3 +30,41 @@ export const getRequestOrigin = (req: Request): string => {
  */
 export const resolveIssuer = (config: OIDCPluginConfig, req: Request): string =>
   config.issuer || `${getRequestOrigin(req)}${config.basePath ?? '/oidc'}`
+
+const readStream = (req: Request): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    req.on?.('data', (chunk: Buffer) => chunks.push(chunk))
+    req.on?.('end', () => resolve(Buffer.concat(chunks).toString()))
+    req.on?.('error', reject)
+  })
+
+/**
+ * Read an application/x-www-form-urlencoded body, whether or not another
+ * middleware already parsed it
+ */
+export const readFormBody = async (
+  req: Request,
+): Promise<Record<string, string>> => {
+  const body = req.body ?? (req.on ? await readStream(req) : undefined)
+
+  if (typeof body === 'string' || Buffer.isBuffer(body)) {
+    return Object.fromEntries(new URLSearchParams(body.toString()))
+  }
+  if (typeof body === 'object' && body !== null) {
+    const params: Record<string, string> = {}
+    for (const [key, value] of Object.entries(body)) {
+      if (value === undefined || value === null) continue
+      params[key] =
+        typeof value === 'string'
+          ? value
+          : typeof value === 'number' ||
+              typeof value === 'boolean' ||
+              typeof value === 'bigint'
+            ? String(value)
+            : JSON.stringify(value)
+    }
+    return params
+  }
+  return {}
+}

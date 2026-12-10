@@ -439,24 +439,6 @@ export class ValidationUtil {
   }
 
   /**
-   * Validate client ID format
-   */
-  static isValidClientId(clientId: string): boolean {
-    if (!clientId || typeof clientId !== 'string') {
-      return false
-    }
-
-    // Check reasonable length
-    if (clientId.length < 1 || clientId.length > 255) {
-      return false
-    }
-
-    // Allow alphanumeric characters, hyphens, and underscores
-    const clientIdPattern = /^[a-zA-Z0-9_-]+$/
-    return clientIdPattern.test(clientId)
-  }
-
-  /**
    * Create standardized error response
    */
   static createErrorResponse(

@@ -63,7 +63,7 @@ describe('JWTUtil', () => {
         scope: 'openid profile',
       })
 
-      const decoded = jwtUtil.decodeToken(token)
+      const decoded = jwtUtil.validateToken(token).payload
       expect(decoded).toBeTruthy()
       expect(decoded!.iss).toBe('http://localhost:5173/oidc')
       expect(decoded!.aud).toBe('test_client')
@@ -86,7 +86,7 @@ describe('JWTUtil', () => {
         },
       })
 
-      const decoded = jwtUtil.decodeToken(token)
+      const decoded = jwtUtil.validateToken(token).payload
       expect(decoded).toBeTruthy()
       expect(decoded!.nonce).toBe('test-nonce')
       expect(decoded!.name).toBe('Test User')
@@ -155,9 +155,8 @@ describe('JWTUtil', () => {
         expiresIn: 3600,
       })
 
-      const decoded = jwtUtil.decodeToken(token)
+      const decoded = jwtUtil.validateToken(token).payload
       expect(jwtUtil.isAccessToken(decoded!)).toBe(true)
-      expect(jwtUtil.isIDToken(decoded!)).toBe(false)
     })
 
     it('should identify ID tokens', () => {
@@ -169,8 +168,7 @@ describe('JWTUtil', () => {
         nonce: 'test-nonce',
       })
 
-      const decoded = jwtUtil.decodeToken(token)
-      expect(jwtUtil.isIDToken(decoded!)).toBe(true)
+      const decoded = jwtUtil.validateToken(token).payload
       expect(jwtUtil.isAccessToken(decoded!)).toBe(false)
     })
   })
@@ -185,15 +183,10 @@ describe('JWTUtil', () => {
         additionalClaims: { custom: 'value' },
       })
 
-      const decoded = jwtUtil.decodeToken(token)
+      const decoded = jwtUtil.validateToken(token).payload
       expect(decoded).toBeTruthy()
       expect(decoded!.iss).toBe('http://localhost:5173/oidc')
       expect(decoded!.custom).toBe('value')
-    })
-
-    it('should return null for invalid token', () => {
-      const decoded = jwtUtil.decodeToken('invalid-token')
-      expect(decoded).toBeNull()
     })
   })
 
@@ -211,7 +204,7 @@ describe('JWTUtil', () => {
         },
       })
 
-      const decoded = jwtUtil.decodeToken(token)
+      const decoded = jwtUtil.validateToken(token).payload
       expect(decoded).toBeTruthy()
 
       // Verify all required OIDC standard claims are present
@@ -248,7 +241,7 @@ describe('JWTUtil', () => {
       })
 
       // Verify token can be decoded and has correct structure
-      const decoded = jwtUtil.decodeToken(token)
+      const decoded = jwtUtil.validateToken(token).payload
       expect(decoded).toBeTruthy()
       expect(decoded!.iss).toBe('http://localhost:5173/oidc')
       expect(decoded!.aud).toBe('test_client')

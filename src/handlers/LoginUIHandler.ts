@@ -6,15 +6,12 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import type {
-  LoginUIHandler as ILoginUIHandler,
-  Request,
-  Response,
-} from '../types/handlers.js'
+import type { Request, Response } from '../types/handlers.js'
 import type { InMemoryStore, Session } from '../types/storage.js'
 import type { UserAccount, OIDCPluginConfig } from '../types/config.js'
 import type { AuthorizationParams } from '../types/oidc.js'
 import { ValidationUtil } from '../utils/ValidationUtil.js'
+import { readFormBody } from '../utils/RequestUtil.js'
 
 // Get current directory for ES modules
 const __filename = fileURLToPath(import.meta.url)
@@ -26,7 +23,7 @@ const loginHTML = fs.readFileSync(
   'utf-8',
 )
 
-export class LoginUIHandler implements ILoginUIHandler {
+export class LoginUIHandler {
   private store: InMemoryStore
   private config: OIDCPluginConfig
   private users: UserAccount[]
@@ -74,15 +71,8 @@ export class LoginUIHandler implements ILoginUIHandler {
 
   async handleLoginSubmit(req: Request, res: Response): Promise<void> {
     try {
-      console.log('Login submit - Request method:', req.method)
-      console.log('Login submit - Request URL:', req.url)
-      console.log('Login submit - Request headers:', req.headers)
-      console.log('Login submit - Request body type:', typeof req.body)
-      console.log('Login submit - Request body:', req.body)
-
       // Parse form data from request body
-      const formData = await this.parseFormData(req)
-      console.log('Login submit - Parsed form data:', formData)
+      const formData = await readFormBody(req)
       const { username, password, return_to } = formData
 
       // Validate credentials
@@ -116,29 +106,16 @@ export class LoginUIHandler implements ILoginUIHandler {
       }
 
       this.store.storeSession(session)
-      console.log('Login - Session created:', {
-        sessionId,
-        userId: user.id,
-        expiresAt: sessionExpiration,
-      })
 
       // Set session cookie
       // Use root path to ensure cookie is accessible across all paths
       const cookieValue = `oidc_session=${sessionId}; HttpOnly; Path=/; Max-Age=86400; SameSite=Lax`
-      console.log('Login - Setting cookie:', cookieValue)
       res.setHeader('Set-Cookie', cookieValue)
 
       // Redirect back to original authorization request
       if (return_to) {
-        console.log('Login - Processing return_to:', return_to)
-
         // Parse the return_to URL to extract authorization parameters
         const returnUrl = new URL(return_to, 'http://localhost')
-        console.log('Login - Parsed URL pathname:', returnUrl.pathname)
-        console.log(
-          'Login - Parsed URL search params:',
-          returnUrl.searchParams.toString(),
-        )
 
         const clientId = returnUrl.searchParams.get('client_id')
         const redirectUri = returnUrl.searchParams.get('redirect_uri')
@@ -151,30 +128,6 @@ export class LoginUIHandler implements ILoginUIHandler {
         const responseMode =
           returnUrl.searchParams.get('response_mode') || 'query'
         const nonce = returnUrl.searchParams.get('nonce') || undefined
-
-        console.log('Login - Extracted parameters:', {
-          clientId,
-          redirectUri,
-          state,
-          codeChallenge: codeChallenge ? 'present' : 'missing',
-          codeChallengeMethod,
-          scope,
-          responseMode,
-          nonce: nonce ? 'present' : 'missing',
-        })
-
-        console.log('Login - Parameter validation:', {
-          clientIdValid: !!clientId,
-          redirectUriValid: !!redirectUri,
-          codeChallengeValid: !!codeChallenge,
-          codeChallengeMethodValid: !!codeChallengeMethod,
-          allValid: !!(
-            clientId &&
-            redirectUri &&
-            codeChallenge &&
-            codeChallengeMethod
-          ),
-        })
 
         // Issue a code directly only for a request /authorize itself would accept
         // (registered client and redirect_uri, valid PKCE parameters)
@@ -191,9 +144,6 @@ export class LoginUIHandler implements ILoginUIHandler {
           codeChallenge &&
           codeChallengeMethod
         ) {
-          console.log(
-            'Login - All required parameters present, generating authorization code directly',
-          )
           // Generate authorization code
           const authCode = this.generateAuthorizationCode()
           const codeExpiration = Date.now() + 10 * 60 * 1000 // 10 minutes
@@ -229,20 +179,12 @@ export class LoginUIHandler implements ILoginUIHandler {
             }
           }
 
-          console.log(
-            'Login - Redirecting directly to client:',
-            clientRedirectUrl.toString(),
-          )
           res.statusCode = 302
           res.setHeader('Location', clientRedirectUrl.toString())
           res.end()
         } else if (/^\/(?![/\\])/.test(return_to)) {
           // Fallback: redirect back to the authorization endpoint, which reports the
           // invalid request. Same-origin paths only, to avoid an open redirect.
-          console.log(
-            'Login - Request not valid for direct code issuance, falling back to authorization endpoint redirect',
-            validation.error,
-          )
           // return_to is relative to the plugin's mount point (basePath)
           const basePath = (this.config.basePath || '/oidc').replace(/\/$/, '')
           res.statusCode = 302
@@ -331,136 +273,14 @@ export class LoginUIHandler implements ILoginUIHandler {
     return Buffer.from(codeData).toString('base64url')
   }
 
-  private async parseFormData(req: Request): Promise<Record<string, string>> {
-    return new Promise((resolve, reject) => {
-      let body = ''
-
-      console.log('parseFormData - req.body exists:', !!req.body)
-      console.log('parseFormData - req.body type:', typeof req.body)
-      console.log('parseFormData - req.body value:', req.body)
-
-      // Handle different ways the body might be provided
-      if (req.body) {
-        if (typeof req.body === 'string') {
-          body = req.body
-          console.log('parseFormData - Using string body:', body)
-        } else if (req.body instanceof Buffer) {
-          body = req.body.toString()
-          console.log('parseFormData - Using buffer body:', body)
-        } else if (typeof req.body === 'object') {
-          // Assume it's already parsed: normalize object values to strings
-          console.log('parseFormData - Using parsed object body:', req.body)
-          try {
-            const parsedObj: Record<string, string> = {}
-            const obj = req.body as Record<string, unknown>
-            for (const [k, v] of Object.entries(obj)) {
-              if (v === undefined || v === null) continue
-              parsedObj[k] =
-                typeof v === 'string'
-                  ? v
-                  : typeof v === 'number' ||
-                      typeof v === 'boolean' ||
-                      typeof v === 'bigint'
-                    ? String(v)
-                    : JSON.stringify(v)
-            }
-            resolve(parsedObj)
-          } catch (err) {
-            reject(err)
-          }
-          return
-        }
-      }
-
-      if (body) {
-        try {
-          // Parse URL-encoded form data
-          const formData: Record<string, string> = {}
-          const pairs = body.split('&')
-
-          for (const pair of pairs) {
-            const [key, value] = pair.split('=')
-            if (key && value !== undefined) {
-              formData[decodeURIComponent(key)] = decodeURIComponent(
-                value.replace(/\+/g, ' '),
-              )
-            }
-          }
-
-          console.log('parseFormData - Parsed form data:', formData)
-          resolve(formData)
-        } catch (error) {
-          console.error('parseFormData - Parse error:', error)
-          reject(error)
-        }
-      } else {
-        // Try to read from request stream if no body is available
-        console.log('parseFormData - No body found, trying to read from stream')
-
-        if (req.on) {
-          const chunks: Buffer[] = []
-
-          req.on('data', (chunk: Buffer) => {
-            console.log('parseFormData - Received chunk:', chunk.toString())
-            chunks.push(chunk)
-          })
-
-          req.on('end', () => {
-            try {
-              const bodyString = Buffer.concat(chunks).toString()
-              console.log('parseFormData - Stream body:', bodyString)
-
-              if (!bodyString) {
-                reject(new Error('No form data received'))
-                return
-              }
-
-              const formData: Record<string, string> = {}
-              const pairs = bodyString.split('&')
-
-              for (const pair of pairs) {
-                const [key, value] = pair.split('=')
-                if (key && value !== undefined) {
-                  formData[decodeURIComponent(key)] = decodeURIComponent(
-                    value.replace(/\+/g, ' '),
-                  )
-                }
-              }
-
-              console.log('parseFormData - Stream parsed form data:', formData)
-              resolve(formData)
-            } catch (error) {
-              console.error('parseFormData - Stream parse error:', error)
-              reject(error)
-            }
-          })
-
-          req.on('error', (error: Error) => {
-            console.error('parseFormData - Stream error:', error)
-            reject(error)
-          })
-        } else {
-          reject(new Error('Request stream not available'))
-        }
-      }
-    })
-  }
-
   private escapeHtml(text: string): string {
-    const div = { innerHTML: '' } as unknown as HTMLDivElement
-    div.textContent = text
-    return (
-      div.innerHTML ||
-      text.replace(/[&<>"']/g, (match: string) => {
-        const escapeMap: Record<string, string> = {
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;',
-        }
-        return escapeMap[match]
-      })
-    )
+    const escapeMap: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    }
+    return text.replace(/[&<>"']/g, (match) => escapeMap[match])
   }
 }

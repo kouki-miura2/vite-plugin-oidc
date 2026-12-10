@@ -7,7 +7,6 @@ import jwt from 'jsonwebtoken'
 import type {
   JWTPayload,
   AccessTokenPayload,
-  IDTokenPayload,
   TokenValidationResult,
   TokenGenerationOptions,
   JWTConfig,
@@ -186,17 +185,6 @@ export class JWTUtil {
   }
 
   /**
-   * Decode a JWT token without verification (for debugging)
-   */
-  decodeToken(token: string): JWTPayload | null {
-    try {
-      return jwt.decode(token) as JWTPayload
-    } catch {
-      return null
-    }
-  }
-
-  /**
    * Get the algorithm used for signing
    */
   getAlgorithm(): string {
@@ -208,12 +196,5 @@ export class JWTUtil {
    */
   isAccessToken(payload: JWTPayload): payload is AccessTokenPayload {
     return 'client_id' in payload
-  }
-
-  /**
-   * Verify if the token is an ID token (typically has name or email claims)
-   */
-  isIDToken(payload: JWTPayload): payload is IDTokenPayload {
-    return 'nonce' in payload || 'name' in payload || 'email' in payload
   }
 }

@@ -702,20 +702,13 @@ describe('TokenHandler', () => {
     })
 
     it('should handle server errors gracefully', async () => {
-      // Mock the parseFormBody method to throw an error
-      const originalParseFormBody = (
-        tokenHandler as unknown as { parseFormBody: unknown }
-      ).parseFormBody
-      ;(
-        tokenHandler as unknown as { parseFormBody: ReturnType<typeof vi.fn> }
-      ).parseFormBody = vi.fn().mockImplementation(() => {
-        throw new Error('Parsing error')
-      })
-
+      // A request body stream that fails while being read
       const request: Request = {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: 'grant_type=authorization_code&code=test&redirect_uri=http://localhost:3000/callback&client_id=test_client&code_verifier=test',
+        on: ((event: string, listener: (...args: unknown[]) => void) => {
+          if (event === 'error') listener(new Error('Stream error'))
+        }) as Request['on'],
       }
 
       await tokenHandler.handleToken(request, mockResponse)
@@ -731,10 +724,6 @@ describe('TokenHandler', () => {
           .calls[0][0] as string,
       )
       expect(responseBody.error).toBe('server_error')
-
-      // Restore the original method
-      ;(tokenHandler as unknown as { parseFormBody: unknown }).parseFormBody =
-        originalParseFormBody
     })
 
     it('should handle object-based request body', async () => {
