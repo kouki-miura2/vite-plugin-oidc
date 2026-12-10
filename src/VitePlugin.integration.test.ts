@@ -330,10 +330,11 @@ describe('Vite Plugin OIDC Integration Tests', () => {
 
         await middleware(request, mockResponse, vi.fn())
 
-        expect(mockResponse.statusCode).toBe(302)
-        expect(mockResponse.setHeader).toHaveBeenCalledWith(
+        // Unknown client: the error is reported directly, not redirected
+        expect(mockResponse.statusCode).toBe(401)
+        expect(mockResponse.setHeader).not.toHaveBeenCalledWith(
           'Location',
-          expect.stringContaining('error=unauthorized_client'),
+          expect.anything(),
         )
       })
 

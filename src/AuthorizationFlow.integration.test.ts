@@ -85,7 +85,7 @@ describe('Authorization Flow Integration Tests', () => {
     // Initialize store and handlers
     store = new InMemoryStore(1000) // Short cleanup interval for tests
     authHandler = new AuthorizationHandler(store, config, users, clients)
-    loginHandler = new LoginUIHandler(store, config, users)
+    loginHandler = new LoginUIHandler(store, { ...config, clients }, users)
 
     // Set up mock response
     mockResponse = {
@@ -166,7 +166,7 @@ describe('Authorization Flow Integration Tests', () => {
         headers: {
           'content-type': 'application/x-www-form-urlencoded',
         },
-        body: 'username=testuser&password=password123&return_to=%2Foidc%2Fauthorize%3Fclient_id%3Dtest_client%26redirect_uri%3Dhttp%3A%2F%2Flocalhost%3A3000%2Fcallback%26response_type%3Dcode%26code_challenge%3Dtest_challenge%26code_challenge_method%3DS256%26state%3Dtest_state',
+        body: 'username=testuser&password=password123&return_to=%2Foidc%2Fauthorize%3Fclient_id%3Dtest_client%26redirect_uri%3Dhttp%3A%2F%2Flocalhost%3A3000%2Fcallback%26response_type%3Dcode%26code_challenge%3DE9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM%26code_challenge_method%3DS256%26state%3Dtest_state',
         query: {},
       }
 
@@ -197,6 +197,56 @@ describe('Authorization Flow Integration Tests', () => {
       const session = store.getSession(sessionId!)
       expect(session).toBeDefined()
       expect(session?.userId).toBe('1')
+    })
+
+    it('should not issue a code to an unregistered redirect_uri after login', async () => {
+      const loginSubmitRequest: Request = {
+        url: '/oidc/login',
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: `username=testuser&password=password123&return_to=${encodeURIComponent(
+          // As built by /authorize: relative to the plugin's basePath
+          '/authorize?client_id=test_client&redirect_uri=https%3A%2F%2Fattacker.example%2Fcb&response_type=code&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&state=s',
+        )}`,
+        query: {},
+      }
+
+      await loginHandler.handleLoginSubmit(loginSubmitRequest, mockResponse)
+
+      // Falls back to /authorize, which reports the error instead of issuing a code
+      expect(mockResponse.statusCode).toBe(302)
+      expect(mockResponse.setHeader).toHaveBeenCalledWith(
+        'Location',
+        expect.stringMatching(/^\/oidc\/authorize\?/),
+      )
+      expect(mockResponse.setHeader).not.toHaveBeenCalledWith(
+        'Location',
+        expect.stringContaining('attacker.example/cb?code='),
+      )
+    })
+
+    it('should reject a return_to that is not a same-origin path', async () => {
+      const loginSubmitRequest: Request = {
+        url: '/oidc/login',
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: `username=testuser&password=password123&return_to=${encodeURIComponent(
+          'https://attacker.example/authorize',
+        )}`,
+        query: {},
+      }
+
+      await loginHandler.handleLoginSubmit(loginSubmitRequest, mockResponse)
+
+      expect(mockResponse.statusCode).toBe(400)
+      expect(mockResponse.setHeader).not.toHaveBeenCalledWith(
+        'Location',
+        expect.anything(),
+      )
     })
 
     it('should handle failed login with error message', async () => {
@@ -350,15 +400,14 @@ describe('Authorization Flow Integration Tests', () => {
 
       await authHandler.handleAuthorize(authRequest, mockResponse)
 
-      // Should redirect with error (current implementation redirects to provided redirect_uri)
-      expect(mockResponse.statusCode).toBe(302)
-      expect(mockResponse.setHeader).toHaveBeenCalledWith(
+      // Unknown client: report the error directly, never redirect (RFC 6749 4.1.2.1)
+      expect(mockResponse.statusCode).toBe(401)
+      expect(mockResponse.setHeader).not.toHaveBeenCalledWith(
         'Location',
-        expect.stringContaining('error=unauthorized_client'),
+        expect.anything(),
       )
-      expect(mockResponse.setHeader).toHaveBeenCalledWith(
-        'Location',
-        expect.stringContaining('http://localhost:3000/callback'),
+      expect(mockResponse.end).toHaveBeenCalledWith(
+        expect.stringContaining('unauthorized_client'),
       )
     })
 
@@ -372,15 +421,14 @@ describe('Authorization Flow Integration Tests', () => {
 
       await authHandler.handleAuthorize(authRequest, mockResponse)
 
-      // Should redirect with error (current implementation redirects to provided redirect_uri)
-      expect(mockResponse.statusCode).toBe(302)
-      expect(mockResponse.setHeader).toHaveBeenCalledWith(
+      // Unregistered redirect_uri: report the error directly, never redirect to it
+      expect(mockResponse.statusCode).toBe(400)
+      expect(mockResponse.setHeader).not.toHaveBeenCalledWith(
         'Location',
-        expect.stringContaining('error=invalid_request'),
+        expect.anything(),
       )
-      expect(mockResponse.setHeader).toHaveBeenCalledWith(
-        'Location',
-        expect.stringContaining('http://evil.com/callback'),
+      expect(mockResponse.end).toHaveBeenCalledWith(
+        expect.stringContaining('invalid_request'),
       )
     })
 
