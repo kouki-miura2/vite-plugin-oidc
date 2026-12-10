@@ -294,10 +294,10 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
       )}&response_type=code&code_challenge=${codeChallenge}&code_challenge_method=S256&state=test_invalid_client&scope=openid`
       const authResponse = await makeRequest('GET', authUrl)
 
-      expect(authResponse.statusCode).toBe(302)
-      expect(authResponse.headers['Location']).toContain(
-        'error=unauthorized_client',
-      )
+      // Unknown client: the error is reported directly, not redirected
+      expect(authResponse.statusCode).toBe(401)
+      expect(authResponse.headers['Location']).toBeUndefined()
+      expect(authResponse.body).toContain('unauthorized_client')
     })
 
     it('should handle invalid access tokens in userinfo endpoint', async () => {
@@ -367,7 +367,7 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
 
       for (const user of users) {
         const returnTo =
-          '/authorize?client_id=test_client&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fcallback&response_type=code&code_challenge=test&code_challenge_method=S256&state=test&scope=openid'
+          '/authorize?client_id=test_client&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fcallback&response_type=code&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&state=test&scope=openid'
         const loginFormData = `username=${user.username}&password=${
           user.password
         }&return_to=${encodeURIComponent(returnTo)}`

@@ -67,10 +67,17 @@ export class AuthorizationHandler implements IAuthorizationHandler {
           redirectUri: params.redirect_uri,
           requestId,
         })
+        // Only redirect the error to a redirect_uri registered for this client
+        // (RFC 6749 4.1.2.1); otherwise report it directly
+        const isRegisteredRedirectUri = this.clients.some(
+          (client) =>
+            client.client_id === params.client_id &&
+            client.redirect_uris.includes(params.redirect_uri),
+        )
         this.sendErrorResponse(
           res,
           validation.error!,
-          params.redirect_uri,
+          isRegisteredRedirectUri ? params.redirect_uri : undefined,
           params.state,
           params.response_mode,
         )

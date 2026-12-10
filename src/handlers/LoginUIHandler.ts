@@ -13,6 +13,8 @@ import type {
 } from '../types/handlers.js'
 import type { InMemoryStore, Session } from '../types/storage.js'
 import type { UserAccount, OIDCPluginConfig } from '../types/config.js'
+import type { AuthorizationParams } from '../types/oidc.js'
+import { ValidationUtil } from '../utils/ValidationUtil.js'
 
 // Get current directory for ES modules
 const __filename = fileURLToPath(import.meta.url)
@@ -174,8 +176,21 @@ export class LoginUIHandler implements ILoginUIHandler {
           ),
         })
 
-        // If we have all required parameters, generate authorization code and redirect directly to client
-        if (clientId && redirectUri && codeChallenge && codeChallengeMethod) {
+        // Issue a code directly only for a request /authorize itself would accept
+        // (registered client and redirect_uri, valid PKCE parameters)
+        const validation = ValidationUtil.validateAuthorizationRequest(
+          Object.fromEntries(
+            returnUrl.searchParams,
+          ) as unknown as AuthorizationParams,
+          this.config.clients ?? [],
+        )
+        if (
+          validation.isValid &&
+          clientId &&
+          redirectUri &&
+          codeChallenge &&
+          codeChallengeMethod
+        ) {
           console.log(
             'Login - All required parameters present, generating authorization code directly',
           )
@@ -221,20 +236,27 @@ export class LoginUIHandler implements ILoginUIHandler {
           res.statusCode = 302
           res.setHeader('Location', clientRedirectUrl.toString())
           res.end()
-        } else {
-          // Fallback: redirect back to authorization endpoint (original behavior)
+        } else if (/^\/(?![/\\])/.test(return_to)) {
+          // Fallback: redirect back to the authorization endpoint, which reports the
+          // invalid request. Same-origin paths only, to avoid an open redirect.
           console.log(
-            'Login - Missing required parameters, falling back to authorization endpoint redirect',
+            'Login - Request not valid for direct code issuance, falling back to authorization endpoint redirect',
+            validation.error,
           )
-          console.log('Login - Missing parameters check:', {
-            hasClientId: !!clientId,
-            hasRedirectUri: !!redirectUri,
-            hasCodeChallenge: !!codeChallenge,
-            hasCodeChallengeMethod: !!codeChallengeMethod,
-          })
+          // return_to is relative to the plugin's mount point (basePath)
+          const basePath = (this.config.basePath || '/oidc').replace(/\/$/, '')
           res.statusCode = 302
-          res.setHeader('Location', return_to)
+          res.setHeader(
+            'Location',
+            return_to.startsWith(`${basePath}/`)
+              ? return_to
+              : `${basePath}${return_to}`,
+          )
           res.end()
+        } else {
+          res.statusCode = 400
+          res.setHeader('Content-Type', 'text/plain')
+          res.end('Invalid return_to: must be a same-origin path')
         }
       } else {
         // No return URL, show simple success message
