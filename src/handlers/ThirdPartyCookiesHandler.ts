@@ -45,13 +45,16 @@ export class ThirdPartyCookiesHandler {
   async handleStep1(req: Request, res: Response): Promise<void> {
     try {
       // Determine if we're in a secure context
+      const firstHeader = (value: string | string[] | undefined) =>
+        Array.isArray(value) ? value[0] : value
+      const hostHeader = firstHeader(req.headers['host'])
       const protocol =
-        req.headers['x-forwarded-proto'] ||
-        (req.headers['host']?.includes('localhost') ? 'http' : 'https')
+        firstHeader(req.headers['x-forwarded-proto']) ||
+        (hostHeader?.includes('localhost') ? 'http' : 'https')
       const isSecure = protocol === 'https'
 
       // Build absolute URL for step2
-      const host = req.headers['host'] || 'localhost:5173'
+      const host = hostHeader || 'localhost:5173'
       // Ensure proper path construction with basePath
       const basePathNormalized = this.basePath === '/' ? '' : this.basePath
       const step2Url = `${protocol}://${host}${basePathNormalized}/protocol/openid-connect/3p-cookies/step2.html`

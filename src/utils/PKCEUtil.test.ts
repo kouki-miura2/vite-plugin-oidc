@@ -2,8 +2,8 @@
  * Tests for PKCEUtil
  */
 
-import { describe, it, expect } from 'vitest'
-import { PKCEUtil } from '../../../src/utils/PKCEUtil.js'
+import { describe, it, expect } from 'vite-plus/test'
+import { PKCEUtil } from './PKCEUtil.js'
 
 describe('PKCEUtil', () => {
   describe('verifyCodeChallenge', () => {

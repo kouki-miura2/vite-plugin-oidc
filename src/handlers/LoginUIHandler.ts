@@ -343,7 +343,14 @@ export class LoginUIHandler implements ILoginUIHandler {
             const obj = req.body as Record<string, unknown>
             for (const [k, v] of Object.entries(obj)) {
               if (v === undefined || v === null) continue
-              parsedObj[k] = typeof v === 'string' ? v : String(v)
+              parsedObj[k] =
+                typeof v === 'string'
+                  ? v
+                  : typeof v === 'number' ||
+                      typeof v === 'boolean' ||
+                      typeof v === 'bigint'
+                    ? String(v)
+                    : JSON.stringify(v)
             }
             resolve(parsedObj)
           } catch (err) {

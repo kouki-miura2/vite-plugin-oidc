@@ -4,10 +4,10 @@
  * Requirements: 4.1, 4.2, 4.3, 4.4
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import oidcPlugin from '../../src/index.js'
-import { PKCETestHelper } from '../helpers/PKCETestHelper'
-import { getTestConfig } from '../helpers/TestConfig.js'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test'
+import oidcPlugin from './index.js'
+import { PKCETestHelper } from './test-helpers/PKCETestHelper'
+import { getTestConfig } from './test-helpers/TestConfig.js'
 
 // Mock Vite server interface
 interface MockViteServer {
@@ -42,7 +42,7 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
   let middleware: (
     req: MockRequest,
     res: MockResponse,
-    next: (...args: any[]) => void,
+    next: (...args: unknown[]) => void,
   ) => Promise<void> | void
   let plugin: ReturnType<typeof oidcPlugin>
   let consoleSpy: ReturnType<typeof vi.spyOn>
@@ -83,7 +83,7 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
   })
 
   // Helper function to make requests through middleware
-  async function makeRequest(
+  const makeRequest = async (
     method: string,
     url: string,
     headers: Record<string, string> = {},
@@ -92,7 +92,7 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
     statusCode: number
     headers: Record<string, string>
     body: string
-  }> {
+  }> => {
     const mockResponse: MockResponse = {
       statusCode: 200,
       setHeader: vi.fn(),

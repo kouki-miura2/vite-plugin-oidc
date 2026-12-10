@@ -2,13 +2,9 @@
  * Tests for InMemoryStore class
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { InMemoryStore } from '../../../src/storage/InMemoryStore.js'
-import type {
-  AuthorizationCode,
-  AccessToken,
-  Session,
-} from '../../../src/types/index.js'
+import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test'
+import { InMemoryStore } from './InMemoryStore.js'
+import type { AuthorizationCode, AccessToken, Session } from '../types/index.js'
 
 describe('InMemoryStore', () => {
   let store: InMemoryStore

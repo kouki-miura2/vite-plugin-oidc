@@ -2,10 +2,10 @@
  * Unit tests for DiscoveryHandler
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { DiscoveryHandler } from '../../../src/handlers/DiscoveryHandler.js'
-import type { OIDCPluginConfig } from '../../../src/types/config.js'
-import type { Request, Response } from '../../../src/types/handlers.js'
+import { describe, it, expect, beforeEach, vi } from 'vite-plus/test'
+import { DiscoveryHandler } from './DiscoveryHandler.js'
+import type { OIDCPluginConfig } from '../types/config.js'
+import type { Request, Response } from '../types/handlers.js'
 
 describe('DiscoveryHandler', () => {
   let handler: DiscoveryHandler

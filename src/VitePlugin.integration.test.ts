@@ -4,11 +4,11 @@
  * Requirements: 1.1, 1.2
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import oidcPlugin from '../../src/index.js'
-import { getTestConfig } from '../helpers/TestConfig.js'
-import { PKCETestHelper } from '../helpers/PKCETestHelper'
-import type { OIDCPluginConfig } from '../../src/types/index.js'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test'
+import oidcPlugin from './index.js'
+import { getTestConfig } from './test-helpers/TestConfig.js'
+import { PKCETestHelper } from './test-helpers/PKCETestHelper'
+import type { OIDCPluginConfig } from './types/index.js'
 
 // Mock Vite server interface
 interface MockViteServer {
@@ -209,7 +209,11 @@ describe('Vite Plugin OIDC Integration Tests', () => {
   })
 
   describe('Complete OIDC Flow Through Vite Dev Server', () => {
-    let middleware: any
+    let middleware: (
+      req: unknown,
+      res: unknown,
+      next: (...args: unknown[]) => void,
+    ) => Promise<void> | void
     let plugin: ReturnType<typeof oidcPlugin>
 
     beforeEach(() => {

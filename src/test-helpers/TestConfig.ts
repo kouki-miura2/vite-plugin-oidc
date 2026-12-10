@@ -2,11 +2,11 @@
  * Test configuration helper for OIDC plugin tests
  */
 
-import type { OIDCPluginConfig } from '../../src/types/index.js'
+import type { OIDCPluginConfig } from '../types/index.js'
 
-export function getTestConfig(
+export const getTestConfig = (
   overrides: Partial<OIDCPluginConfig> = {},
-): OIDCPluginConfig {
+): OIDCPluginConfig => {
   const defaultTestConfig: OIDCPluginConfig = {
     users: [
       {

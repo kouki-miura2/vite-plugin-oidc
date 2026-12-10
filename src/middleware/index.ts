@@ -42,7 +42,7 @@ interface Response {
 /**
  * Get expected HTTP methods for a given OIDC endpoint
  */
-function getExpectedMethods(endpoint: string): string[] {
+const getExpectedMethods = (endpoint: string): string[] => {
   switch (endpoint) {
     case '/.well-known/openid-configuration':
     case '/jwks':
@@ -69,7 +69,7 @@ function getExpectedMethods(endpoint: string): string[] {
 /**
  * Creates OIDC middleware for handling authentication requests
  */
-export function createOIDCMiddleware(config: Required<OIDCPluginConfig>) {
+export const createOIDCMiddleware = (config: Required<OIDCPluginConfig>) => {
   const store = new InMemoryStore()
   const logger = Logger.getInstance()
 

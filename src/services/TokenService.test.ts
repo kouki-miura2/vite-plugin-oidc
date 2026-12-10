@@ -2,9 +2,9 @@
  * Tests for Token service
  */
 
-import { describe, it, expect, beforeEach } from 'vitest'
-import { TokenService } from '../../../src/services/TokenService.js'
-import type { JWTConfig, UserProfile } from '../../../src/types/index.js'
+import { describe, it, expect, beforeEach } from 'vite-plus/test'
+import { TokenService } from './TokenService.js'
+import type { JWTConfig, UserProfile } from '../types/index.js'
 
 describe('TokenService', () => {
   let tokenService: TokenService
@@ -120,8 +120,7 @@ describe('TokenService', () => {
 
       const result = tokenService.validateAccessToken(token)
       expect(result.valid).toBe(true)
-      expect(result.payload).toBeTruthy()
-      expect(result.payload!.sub).toBe('user123')
+      expect(result.payload).toMatchObject({ sub: 'user123' })
     })
 
     it('should reject invalid access token', () => {

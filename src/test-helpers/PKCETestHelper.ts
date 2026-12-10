@@ -2,7 +2,7 @@
  * Test helper for generating valid PKCE values
  */
 
-import { PKCEUtil } from '../../src/utils/PKCEUtil.js'
+import { PKCEUtil } from '../utils/PKCEUtil.js'
 
 export class PKCETestHelper {
   /**
