@@ -9,7 +9,6 @@ A Vite plugin that provides a complete OIDC (OpenID Connect) server for local de
 - 👥 **Multi-User Testing**: Configure multiple test user accounts
 - 🔧 **Flexible Configuration**: Customizable endpoints, JWT settings, and token expiration
 - 📝 **Standard Compliance**: OIDC Discovery, JWKS, and UserInfo endpoints
-- 🎯 **Development-Focused**: Comprehensive logging and developer-friendly error messages
 - 🔒 **Security-First**: Mandatory PKCE, redirect URI validation, and proper token management
 - ⚡ **Lightweight**: In-memory storage with automatic cleanup
 
