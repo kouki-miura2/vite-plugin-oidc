@@ -4,16 +4,16 @@
  * Requirements: 3.1, 3.2, 3.3
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { AuthorizationHandler } from '../../src/handlers/AuthorizationHandler.js'
-import { LoginUIHandler } from '../../src/handlers/LoginUIHandler.js'
-import { InMemoryStore } from '../../src/storage/InMemoryStore.js'
-import type { Request, Response } from '../../src/types/handlers.js'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test'
+import { AuthorizationHandler } from './handlers/AuthorizationHandler.js'
+import { LoginUIHandler } from './handlers/LoginUIHandler.js'
+import { InMemoryStore } from './storage/InMemoryStore.js'
+import type { Request, Response } from './types/handlers.js'
 import type {
   OIDCPluginConfig,
   UserAccount,
   ClientConfig,
-} from '../../src/types/config.js'
+} from './types/config.js'
 
 describe('Authorization Flow Integration Tests', () => {
   let authHandler: AuthorizationHandler
@@ -120,10 +120,12 @@ describe('Authorization Flow Integration Tests', () => {
       )
 
       // Verify the return_to parameter contains the original authorization URL
-      const setHeaderCalls = (mockResponse.setHeader as ReturnType<typeof vi.fn>).mock.calls
+      const setHeaderCalls = (
+        mockResponse.setHeader as ReturnType<typeof vi.fn>
+      ).mock.calls
       const locationCall = setHeaderCalls.find(
         (call: unknown[]) => call[0] === 'Location',
-      )
+      )!
       expect(locationCall[1]).toContain(encodeURIComponent('/oidc/authorize'))
     })
 
@@ -182,10 +184,12 @@ describe('Authorization Flow Integration Tests', () => {
       )
 
       // Verify session was created
-      const setHeaderCalls = (mockResponse.setHeader as ReturnType<typeof vi.fn>).mock.calls
+      const setHeaderCalls = (
+        mockResponse.setHeader as ReturnType<typeof vi.fn>
+      ).mock.calls
       const cookieCall = setHeaderCalls.find(
         (call: unknown[]) => call[0] === 'Set-Cookie',
-      )
+      )!
       const sessionCookie = cookieCall[1]
       const sessionId = sessionCookie.match(/oidc_session=([^;]+)/)?.[1]
 
@@ -252,10 +256,12 @@ describe('Authorization Flow Integration Tests', () => {
       // Should redirect to client with authorization code
       expect(mockResponse.statusCode).toBe(302)
 
-      const setHeaderCalls = (mockResponse.setHeader as ReturnType<typeof vi.fn>).mock.calls
+      const setHeaderCalls = (
+        mockResponse.setHeader as ReturnType<typeof vi.fn>
+      ).mock.calls
       const locationCall = setHeaderCalls.find(
         (call: unknown[]) => call[0] === 'Location',
-      )
+      )!
       const redirectUrl = locationCall[1]
 
       expect(redirectUrl).toContain('http://localhost:3000/callback')
@@ -289,10 +295,12 @@ describe('Authorization Flow Integration Tests', () => {
       expect(mockResponse.statusCode).toBe(302)
 
       // Verify authorization code includes correct scope
-      const setHeaderCalls = (mockResponse.setHeader as ReturnType<typeof vi.fn>).mock.calls
+      const setHeaderCalls = (
+        mockResponse.setHeader as ReturnType<typeof vi.fn>
+      ).mock.calls
       const locationCall = setHeaderCalls.find(
         (call: unknown[]) => call[0] === 'Location',
-      )
+      )!
       const redirectUrl = locationCall[1]
       const url = new URL(redirectUrl)
       const code = url.searchParams.get('code')
@@ -316,10 +324,12 @@ describe('Authorization Flow Integration Tests', () => {
       expect(mockResponse.statusCode).toBe(302)
 
       // Verify authorization code includes nonce
-      const setHeaderCalls = (mockResponse.setHeader as ReturnType<typeof vi.fn>).mock.calls
+      const setHeaderCalls = (
+        mockResponse.setHeader as ReturnType<typeof vi.fn>
+      ).mock.calls
       const locationCall = setHeaderCalls.find(
         (call: unknown[]) => call[0] === 'Location',
-      )
+      )!
       const redirectUrl = locationCall[1]
       const url = new URL(redirectUrl)
       const code = url.searchParams.get('code')
@@ -502,10 +512,12 @@ describe('Authorization Flow Integration Tests', () => {
       // Should create session for admin user
       expect(mockResponse.statusCode).toBe(302)
 
-      const setHeaderCalls = (mockResponse.setHeader as ReturnType<typeof vi.fn>).mock.calls
+      const setHeaderCalls = (
+        mockResponse.setHeader as ReturnType<typeof vi.fn>
+      ).mock.calls
       const cookieCall = setHeaderCalls.find(
         (call: unknown[]) => call[0] === 'Set-Cookie',
-      )
+      )!
       const sessionCookie = cookieCall[1]
       const sessionId = sessionCookie.match(/oidc_session=([^;]+)/)?.[1]
 
@@ -575,10 +587,12 @@ describe('Authorization Flow Integration Tests', () => {
       const afterTime = Date.now()
 
       // Extract authorization code from redirect
-      const setHeaderCalls = (mockResponse.setHeader as ReturnType<typeof vi.fn>).mock.calls
+      const setHeaderCalls = (
+        mockResponse.setHeader as ReturnType<typeof vi.fn>
+      ).mock.calls
       const locationCall = setHeaderCalls.find(
         (call: unknown[]) => call[0] === 'Location',
-      )
+      )!
       const redirectUrl = locationCall[1]
       const url = new URL(redirectUrl)
       const code = url.searchParams.get('code')

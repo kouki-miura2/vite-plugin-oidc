@@ -51,7 +51,7 @@ const defaultConfig: Required<OIDCPluginConfig> = {
 /**
  * Creates the OIDC Vite plugin
  */
-export default function oidcPlugin(userConfig: OIDCPluginConfig = {}): Plugin {
+const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
   // Merge default config with user config
   const config = {
     ...defaultConfig,
@@ -143,6 +143,8 @@ export default function oidcPlugin(userConfig: OIDCPluginConfig = {}): Plugin {
     },
   }
 }
+
+export default oidcPlugin
 
 // Export types for consumers
 export type { OIDCPluginConfig } from './types/index.js'

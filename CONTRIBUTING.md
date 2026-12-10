@@ -152,8 +152,7 @@ vite-plugin-oidc/
 │   └── index.ts            # Main entry point
 ├── examples/               # Example applications
 │   └── basic/              # Basic OIDC client example
-├── dist/                   # Build output
-└── test/                   # Test files
+└── dist/                   # Build output
 ```
 
 ### Key Components
@@ -181,7 +180,8 @@ pnpm test:coverage
 
 ### Writing Tests
 
-- Place test files in the `test/` directory
+- Co-locate tests with the code they test: `foo/bar.ts` + `foo/bar.test.ts`
+- Plugin-wide integration tests live in `src/*.integration.test.ts`; shared helpers in `src/test-helpers/`
 - Use descriptive test names that explain what is being tested
 - Follow the Arrange-Act-Assert pattern
 - Test both success and error cases

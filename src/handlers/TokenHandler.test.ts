@@ -2,17 +2,17 @@
  * Tests for TokenHandler
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { TokenHandler } from '../../../src/handlers/TokenHandler.js'
-import { InMemoryStore } from '../../../src/storage/InMemoryStore.js'
-import { TokenService } from '../../../src/services/TokenService.js'
-import type { Request, Response } from '../../../src/types/handlers.js'
+import { describe, it, expect, beforeEach, vi } from 'vite-plus/test'
+import { TokenHandler } from './TokenHandler.js'
+import { InMemoryStore } from '../storage/InMemoryStore.js'
+import { TokenService } from '../services/TokenService.js'
+import type { Request, Response } from '../types/handlers.js'
 import type {
   UserAccount,
   ClientConfig,
   OIDCPluginConfig,
   JWTConfig,
-} from '../../../src/types/index.js'
+} from '../types/index.js'
 
 describe('TokenHandler', () => {
   let tokenHandler: TokenHandler

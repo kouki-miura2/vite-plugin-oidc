@@ -2,15 +2,12 @@
  * Unit tests for UserInfoHandler
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { UserInfoHandler } from '../../../src/handlers/UserInfoHandler.js'
-import type { InMemoryStore, AccessToken } from '../../../src/types/storage.js'
-import type {
-  UserAccount,
-  OIDCPluginConfig,
-} from '../../../src/types/config.js'
-import type { Request, Response } from '../../../src/types/handlers.js'
-import { TokenService } from '../../../src/services/TokenService.js'
+import { describe, it, expect, beforeEach, vi } from 'vite-plus/test'
+import { UserInfoHandler } from './UserInfoHandler.js'
+import type { InMemoryStore, AccessToken } from '../types/storage.js'
+import type { UserAccount, OIDCPluginConfig } from '../types/config.js'
+import type { Request, Response } from '../types/handlers.js'
+import { TokenService } from '../services/TokenService.js'
 
 // Mock TokenService
 vi.mock('../services/TokenService.js')

@@ -2,9 +2,9 @@
  * Tests for JWT utility class
  */
 
-import { describe, it, expect, beforeEach } from 'vitest'
-import { JWTUtil } from '../../../src/utils/JWTUtil.js'
-import type { JWTConfig } from '../../../src/types/index.js'
+import { describe, it, expect, beforeEach } from 'vite-plus/test'
+import { JWTUtil } from './JWTUtil.js'
+import type { JWTConfig } from '../types/index.js'
 
 describe('JWTUtil', () => {
   let jwtUtil: JWTUtil

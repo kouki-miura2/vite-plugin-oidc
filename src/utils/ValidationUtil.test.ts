@@ -2,13 +2,10 @@
  * Unit tests for ValidationUtil
  */
 
-import { describe, it, expect } from 'vitest'
-import { ValidationUtil } from '../../../src/utils/ValidationUtil.js'
-import type {
-  AuthorizationParams,
-  TokenParams,
-} from '../../../src/types/oidc.js'
-import type { ClientConfig } from '../../../src/types/config.js'
+import { describe, it, expect } from 'vite-plus/test'
+import { ValidationUtil } from './ValidationUtil.js'
+import type { AuthorizationParams, TokenParams } from '../types/oidc.js'
+import type { ClientConfig } from '../types/config.js'
 
 describe('ValidationUtil', () => {
   const mockClients: ClientConfig[] = [

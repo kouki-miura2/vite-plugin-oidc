@@ -2,9 +2,9 @@
  * Unit tests for Logger
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { Logger, LogLevel, logger } from '../../../src/utils/Logger.js'
-import type { OIDCError } from '../../../src/types/oidc.js'
+import { describe, it, expect, beforeEach, vi } from 'vite-plus/test'
+import { Logger, LogLevel, logger } from './Logger.js'
+import type { OIDCError } from '../types/oidc.js'
 
 describe('Logger', () => {
   let testLogger: Logger

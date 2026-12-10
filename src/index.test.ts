@@ -2,8 +2,8 @@
  * Tests for the main OIDC plugin
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import oidcPlugin from '../../src/index.js'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test'
+import oidcPlugin from './index.js'
 
 interface MockViteServer {
   config: {
