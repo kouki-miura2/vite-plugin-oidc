@@ -119,16 +119,26 @@ describe('Vite Plugin OIDC Integration Tests', () => {
       )
     })
 
-    it('should set dynamic issuer based on server port', () => {
-      // Requirement 1.1: Plugin should configure issuer based on server settings
-      mockServer.config.server.port = 8080
-
+    it('should derive the issuer from the request origin', async () => {
+      // Requirement 1.1: issuer follows the host/port/protocol the client actually used
       const plugin = oidcPlugin()
       plugin.configureServer!(mockServer as never)
+      const handler = (mockServer.middlewares.use as ReturnType<typeof vi.fn>)
+        .mock.calls[0][1]
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('http://localhost:8080/oidc'),
+      const response = { statusCode: 200, setHeader: vi.fn(), end: vi.fn() }
+      await handler(
+        {
+          method: 'GET',
+          url: '/.well-known/openid-configuration',
+          headers: { host: 'myapp.test:5174', 'x-forwarded-proto': 'https' },
+        },
+        response,
+        vi.fn(),
       )
+
+      const discoveryDoc = JSON.parse(response.end.mock.calls[0][0] as string)
+      expect(discoveryDoc.issuer).toBe('https://myapp.test:5174/oidc')
     })
 
     it('should use provided issuer when specified', () => {
@@ -160,27 +170,23 @@ describe('Vite Plugin OIDC Integration Tests', () => {
       )
       expect(consoleSpy).toHaveBeenCalledWith(
         expect.stringContaining(
-          'Discovery: http://localhost:5173/oidc/.well-known/openid-configuration',
+          'Discovery: /oidc/.well-known/openid-configuration',
         ),
       )
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'Authorization: http://localhost:5173/oidc/authorize',
-        ),
+        expect.stringContaining('Authorization: /oidc/authorize'),
       )
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Token: http://localhost:5173/oidc/token'),
+        expect.stringContaining('Token: /oidc/token'),
       )
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'UserInfo: http://localhost:5173/oidc/userinfo',
-        ),
+        expect.stringContaining('UserInfo: /oidc/userinfo'),
       )
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('JWKS: http://localhost:5173/oidc/jwks'),
+        expect.stringContaining('JWKS: /oidc/jwks'),
       )
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Login UI: http://localhost:5173/oidc/login'),
+        expect.stringContaining('Login UI: /oidc/login'),
       )
     })
 
@@ -234,7 +240,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
         const request: MockRequest = {
           method: 'GET',
           url: '/.well-known/openid-configuration',
-          headers: {},
+          headers: { host: 'localhost:5173' },
         }
 
         await middleware(request, mockResponse, vi.fn())
@@ -676,7 +682,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
       )
       expect(loginSubmitResponse.setHeader).toHaveBeenCalledWith(
         'Location',
-        expect.stringContaining('/authorize'),
+        expect.stringContaining('http://localhost:3000/callback?code='),
       )
 
       // Extract session cookie for next request

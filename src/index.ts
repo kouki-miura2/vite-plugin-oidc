@@ -28,7 +28,7 @@ interface Plugin {
  */
 const defaultConfig: Required<OIDCPluginConfig> = {
   basePath: '/oidc',
-  issuer: '', // Will be set dynamically based on server
+  issuer: '', // Empty: derived from each request (origin + basePath)
   jwt: {
     algorithm: 'HS256',
     secret: 'dev-secret-key-change-in-production',
@@ -93,12 +93,6 @@ const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
         )
       }
 
-      // Set dynamic issuer if not provided
-      if (!userConfig.issuer) {
-        const port = server.config.server.port || 5173
-        config.issuer = `http://localhost:${port}${config.basePath}`
-      }
-
       // Create and register OIDC middleware
       middleware = createOIDCMiddleware(config) as typeof middleware
       server.middlewares.use(config.basePath, middleware)
@@ -109,14 +103,13 @@ const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
 
       if (config.development?.enableLogging) {
         console.log(`[vite-plugin-oidc] OIDC endpoints registered:`)
-        console.log(
-          `  - Discovery: ${config.issuer}/.well-known/openid-configuration`,
-        )
-        console.log(`  - Authorization: ${config.issuer}/authorize`)
-        console.log(`  - Token: ${config.issuer}/token`)
-        console.log(`  - UserInfo: ${config.issuer}/userinfo`)
-        console.log(`  - JWKS: ${config.issuer}/jwks`)
-        console.log(`  - Login UI: ${config.issuer}/login`)
+        const prefix = config.issuer || config.basePath
+        console.log(`  - Discovery: ${prefix}/.well-known/openid-configuration`)
+        console.log(`  - Authorization: ${prefix}/authorize`)
+        console.log(`  - Token: ${prefix}/token`)
+        console.log(`  - UserInfo: ${prefix}/userinfo`)
+        console.log(`  - JWKS: ${prefix}/jwks`)
+        console.log(`  - Login UI: ${prefix}/login`)
       }
     },
     buildEnd() {

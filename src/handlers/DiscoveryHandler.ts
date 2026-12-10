@@ -11,6 +11,7 @@ import type {
 import type { DiscoveryDocument } from '../types/oidc.js'
 import type { OIDCPluginConfig } from '../types/config.js'
 import { ENDPOINTS, KEYCLOAK_ENDPOINTS, SUPPORTED } from '../constants.js'
+import { resolveIssuer } from '../utils/RequestUtil.js'
 
 export class DiscoveryHandler implements IDiscoveryHandler {
   private config: OIDCPluginConfig
@@ -28,7 +29,9 @@ export class DiscoveryHandler implements IDiscoveryHandler {
    */
   async handleDiscovery(req: Request, res: Response): Promise<void> {
     try {
-      const discoveryDocument = this.generateDiscoveryDocument()
+      const discoveryDocument = this.generateDiscoveryDocument(
+        this.issuer || resolveIssuer(this.config, req),
+      )
 
       res.setHeader('Content-Type', 'application/json')
       res.setHeader('Cache-Control', 'public, max-age=3600') // Cache for 1 hour
@@ -56,10 +59,10 @@ export class DiscoveryHandler implements IDiscoveryHandler {
   /**
    * Generate OIDC Discovery document with all required endpoints
    */
-  generateDiscoveryDocument(): DiscoveryDocument {
-    const baseUrl = this.issuer.endsWith(this.basePath)
-      ? this.issuer
-      : `${this.issuer}${this.basePath}`
+  generateDiscoveryDocument(issuer: string = this.issuer): DiscoveryDocument {
+    const baseUrl = issuer.endsWith(this.basePath)
+      ? issuer
+      : `${issuer}${this.basePath}`
 
     // Check if this is Keycloak-compatible mode (basePath contains /realms)
     const isKeycloakMode = this.basePath.includes('/realms')
@@ -79,7 +82,7 @@ export class DiscoveryHandler implements IDiscoveryHandler {
       : '/logout'
 
     return {
-      issuer: this.issuer,
+      issuer,
       authorization_endpoint: `${baseUrl}${authEndpoint}`,
       token_endpoint: `${baseUrl}${tokenEndpoint}`,
       userinfo_endpoint: `${baseUrl}${userinfoEndpoint}`,

@@ -19,6 +19,7 @@ export interface Request {
   method?: string
   headers: Record<string, string | string[] | undefined>
   body?: unknown
+  socket?: { encrypted?: boolean }
   query?: Record<string, string>
   readable?: boolean
   on?(event: 'data', listener: (chunk: Buffer) => void): void
@@ -46,12 +47,16 @@ export interface AuthorizationHandler {
 export interface TokenHandler {
   handleToken(req: Request, res: Response): Promise<void>
   validateTokenRequest(params: TokenParams): ValidationResult
-  exchangeCodeForTokens(code: string, codeVerifier: string): TokenResponse
+  exchangeCodeForTokens(
+    code: string,
+    codeVerifier: string,
+    issuer?: string,
+  ): TokenResponse
 }
 
 export interface UserInfoHandler {
   handleUserInfo(req: Request, res: Response): Promise<void>
-  validateAccessToken(token: string): TokenValidationResult
+  validateAccessToken(token: string, issuer?: string): TokenValidationResult
   getUserInfo(userId: string): UserProfile | null
 }
 

@@ -103,7 +103,7 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
     const mockRequest: MockRequest = {
       method,
       url,
-      headers,
+      headers: { host: 'localhost:5173', ...headers },
       body,
     }
 
@@ -230,7 +230,9 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
       expect(loginSubmitResponse.headers['Set-Cookie']).toContain(
         'oidc_session=',
       )
-      expect(loginSubmitResponse.headers['Location']).toContain('/authorize')
+      expect(loginSubmitResponse.headers['Location']).toContain(
+        'http://localhost:3000/callback?code=',
+      )
 
       // For testing purposes, we'll verify the flow works up to this point
       // The session handling in the test environment may not work exactly like in a real browser
@@ -381,7 +383,9 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
 
         expect(loginResponse.statusCode).toBe(302)
         expect(loginResponse.headers['Set-Cookie']).toMatch(/oidc_session=/)
-        expect(loginResponse.headers['Location']).toContain('/authorize')
+        expect(loginResponse.headers['Location']).toContain(
+          'http://localhost:3000/callback?code=',
+        )
       }
     })
 

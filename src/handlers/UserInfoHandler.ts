@@ -18,6 +18,7 @@ import type {
 import { TokenService } from '../services/TokenService.js'
 import { ValidationUtil } from '../utils/ValidationUtil.js'
 import { logger } from '../utils/Logger.js'
+import { resolveIssuer } from '../utils/RequestUtil.js'
 
 export class UserInfoHandler implements IUserInfoHandler {
   private store: InMemoryStore
@@ -90,7 +91,10 @@ export class UserInfoHandler implements IUserInfoHandler {
       }
 
       // Validate the access token
-      const validation = this.validateAccessToken(accessToken)
+      const validation = this.validateAccessToken(
+        accessToken,
+        resolveIssuer(this.config, req),
+      )
 
       // Log the userinfo request
       logger.logUserInfoRequest({
@@ -170,7 +174,7 @@ export class UserInfoHandler implements IUserInfoHandler {
     }
   }
 
-  validateAccessToken(token: string): TokenValidationResult {
+  validateAccessToken(token: string, issuer?: string): TokenValidationResult {
     try {
       // First check if token exists in our store
       const storedToken = this.store.getAccessToken(token)
@@ -192,7 +196,7 @@ export class UserInfoHandler implements IUserInfoHandler {
       }
 
       // Validate token signature and claims using TokenService
-      const jwtValidation = this.tokenService.validateAccessToken(token)
+      const jwtValidation = this.tokenService.validateAccessToken(token, issuer)
       if (!jwtValidation.valid) {
         return {
           isValid: false,

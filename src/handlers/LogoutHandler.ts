@@ -134,21 +134,14 @@ export class LogoutHandler {
 
   private isValidPostLogoutRedirectUri(uri: string): boolean {
     try {
-      const url = new URL(uri)
+      const { origin } = new URL(uri)
 
-      // Basic validation - only allow http/https
-      if (!['http:', 'https:'].includes(url.protocol)) {
-        return false
-      }
-
-      // For development, allow localhost
-      if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
-        return true
-      }
-
-      // In production, you would validate against registered redirect URIs
-      // For now, allow any HTTPS URL
-      return url.protocol === 'https:'
+      // Only allow origins of registered client redirect URIs (prevents open redirects)
+      return (this.config.clients ?? []).some((client) =>
+        client.redirect_uris.some(
+          (registered) => new URL(registered).origin === origin,
+        ),
+      )
     } catch {
       return false
     }

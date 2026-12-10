@@ -272,10 +272,13 @@ describe('ValidationUtil', () => {
       ).toBe(true)
     })
 
-    it('should reject HTTP URI for non-localhost', () => {
+    it('should accept HTTP URI for non-localhost hosts (e.g. LAN or custom dev hosts)', () => {
       expect(
-        ValidationUtil.isValidRedirectUri('http://example.com/callback'),
-      ).toBe(false)
+        ValidationUtil.isValidRedirectUri('http://192.168.1.10:5173/callback'),
+      ).toBe(true)
+      expect(
+        ValidationUtil.isValidRedirectUri('http://myapp.test/callback'),
+      ).toBe(true)
     })
 
     it('should reject URI with fragment', () => {

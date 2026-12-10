@@ -325,16 +325,9 @@ export class ValidationUtil {
     try {
       const url = new URL(redirectUri)
 
-      // Must be HTTPS in production, allow HTTP for localhost in development
+      // HTTP is allowed on any host: this is a dev server, and the URI must
+      // still exactly match one the developer pre-registered for the client
       if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-        return false
-      }
-
-      // For HTTP, only allow localhost
-      if (
-        url.protocol === 'http:' &&
-        !['localhost', '127.0.0.1', '::1'].includes(url.hostname)
-      ) {
         return false
       }
 

@@ -158,7 +158,7 @@ describe('Authorization Flow Integration Tests', () => {
       )
     })
 
-    it('should handle successful login and redirect back to authorization', async () => {
+    it('should handle successful login and redirect to the client with a code', async () => {
       // Requirement 3.2: WHEN login form is submitted with valid credentials THEN authenticate user
       const loginSubmitRequest: Request = {
         url: '/oidc/login',
@@ -172,7 +172,7 @@ describe('Authorization Flow Integration Tests', () => {
 
       await loginHandler.handleLoginSubmit(loginSubmitRequest, mockResponse)
 
-      // Should set session cookie and redirect back to authorization
+      // Should set session cookie and redirect straight to the client with a code
       expect(mockResponse.statusCode).toBe(302)
       expect(mockResponse.setHeader).toHaveBeenCalledWith(
         'Set-Cookie',
@@ -180,7 +180,7 @@ describe('Authorization Flow Integration Tests', () => {
       )
       expect(mockResponse.setHeader).toHaveBeenCalledWith(
         'Location',
-        expect.stringContaining('/oidc/authorize'),
+        expect.stringContaining('http://localhost:3000/callback?code='),
       )
 
       // Verify session was created
