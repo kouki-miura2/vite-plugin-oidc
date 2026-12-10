@@ -18,8 +18,22 @@
 ## Conventions
 
 - Co-location: `foo/bar.ts` + `foo/bar.test.ts`.
-- Arrow functions everywhere (`const foo = (...) => {}`), no function declarations, including `packages/utils`.
+- Arrow functions everywhere (`const foo = (...) => {}`), no function declarations.
 - Favor less code: prefer a framework's built-in feature over a hand-rolled one, and add no abstraction, layer or shared package "just in case".
+
+## Commit, Push, and Deployment Rules
+
+These apply to every coding agent, not only Claude Code: follow each referenced file, where it exists, with the tools you have.
+
+- Before committing, pushing, or deploying, read and follow `.claude/skills/check-secrets/SKILL.md`, including its account-specific identifier checks. Run the scan separately for each operation's scope.
+- For commits and pushes, follow `.claude/agents/github-committer.md`. Where you can delegate to the github-committer agent, commit through it, and include in the task prompt the `Co-Authored-By:` trailer line from your own attribution instructions, verbatim, so the commit credits the model the user is working with rather than the subagent's.
+
+## Versioning
+
+- The app version lives only in the root `package.json` `version`, as semantic versioning.
+- Every commit bumps the patch version (0.1.0 → 0.1.1) in that commit. Amending a commit doesn't bump it again.
+- Only the user decides major and minor bumps: change them only when told to, resetting the lower numbers (0.1.5 → 0.2.0), and no patch bump on top.
+- Before committing a large change (e.g. a major feature, a breaking change, or a change to how the app is used), ask the user whether to raise the major or minor version, and don't commit until they answer.
 
 <!--VITE PLUS START-->
 
