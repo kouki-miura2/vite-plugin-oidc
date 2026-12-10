@@ -5,7 +5,7 @@ A Vite plugin that provides a complete OIDC (OpenID Connect) server for local de
 ## Features
 
 - 🔐 **Complete OIDC Implementation**: Full Authorization Code Flow + PKCE support
-- 🚀 **Seamless Vite Integration**: Zero-configuration setup with Vite development server
+- 🚀 **Seamless Vite Integration**: Runs inside the Vite dev server — just register your test users and clients
 - 👥 **Multi-User Testing**: Configure multiple test user accounts
 - 🔧 **Flexible Configuration**: Customizable endpoints, JWT settings, and token expiration
 - 📝 **Standard Compliance**: OIDC Discovery, JWKS, and UserInfo endpoints
@@ -54,6 +54,14 @@ graph LR
 
 ## Installation
 
+With [Vite+](https://viteplus.dev/):
+
+```bash
+vp add -D vite-plugin-oidc
+```
+
+With plain Vite:
+
 ```bash
 npm i -D vite-plugin-oidc
 ```
@@ -62,7 +70,7 @@ npm i -D vite-plugin-oidc
 
 ```typescript
 // vite.config.ts
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vite-plus' // or 'vite' for plain Vite
 import oidc from 'vite-plugin-oidc'
 
 export default defineConfig({
@@ -72,9 +80,7 @@ export default defineConfig({
       clients: [
         {
           client_id: 'my-app',
-          redirect_uris: ['http://localhost:5173/callback'],
-          response_types: ['code'],
-          grant_types: ['authorization_code'],
+          redirect_uris: ['http://localhost:5173/'],
         },
       ],
       users: [
@@ -93,6 +99,32 @@ export default defineConfig({
     }),
   ],
 })
+```
+
+Then sign in from your app with any OIDC client library, for example [oidc-client-ts](https://github.com/authts/oidc-client-ts) (`vp add oidc-client-ts`). It uses Authorization Code Flow + PKCE by default:
+
+```typescript
+// src/main.ts
+import { UserManager } from 'oidc-client-ts'
+
+const userManager = new UserManager({
+  authority: 'http://localhost:5173/oidc', // origin + basePath
+  client_id: 'my-app',
+  redirect_uri: 'http://localhost:5173/',
+  scope: 'openid profile email',
+})
+
+if (location.search.includes('code=')) {
+  await userManager.signinRedirectCallback()
+  history.replaceState({}, '', '/')
+}
+
+const user = await userManager.getUser()
+if (user) {
+  console.log(`Signed in as ${user.profile.name}`)
+} else {
+  await userManager.signinRedirect() // Shows the built-in login page
+}
 ```
 
 ## Architecture
@@ -158,14 +190,10 @@ clients: [
       'http://localhost:5173/callback',
       'http://localhost:3000/callback',
     ],
-    response_types: ['code'],
-    grant_types: ['authorization_code'],
   },
   {
     client_id: 'another-client',
     redirect_uris: ['http://localhost:8080/auth/callback'],
-    response_types: ['code'],
-    grant_types: ['authorization_code'],
   },
 ]
 ```
@@ -180,8 +208,7 @@ clients: [
 
 **PKCE Support**:
 
-- `grant_types: ['authorization_code']` includes **Authorization Code Flow + PKCE**
-- PKCE is **mandatory** - all authorization requests must include:
+- PKCE is **always mandatory** (no client setting is needed to enable it) - all authorization requests must include:
   - `code_challenge`: Base64url-encoded string (43-128 characters)
   - `code_challenge_method`: Only `'S256'` is supported
 - Token exchange requires the corresponding `code_verifier`
@@ -272,8 +299,6 @@ export default defineConfig({
         {
           client_id: 'my-app',
           redirect_uris: ['http://localhost:5173/callback'],
-          response_types: ['code'],
-          grant_types: ['authorization_code'],
         },
       ],
       users: [
@@ -331,7 +356,7 @@ http://localhost:5173/realms/myrealm/protocol/openid-connect/login-status-iframe
 The plugin works with the official `keycloak-js` library. See the [examples/basic/index-kc.html](examples/basic/index-kc.html) example for a working implementation.
 
 ```bash
-npm install keycloak-js
+vp add keycloak-js
 ```
 
 ### Important Notes
@@ -382,8 +407,6 @@ export default defineConfig({
             'http://localhost:5173/callback',
             'http://localhost:5173/',
           ],
-          response_types: ['code'],
-          grant_types: ['authorization_code'],
         },
       ],
       jwt: {
@@ -485,8 +508,8 @@ The plugin includes a complete example application in the `examples/basic/` dire
 
 ```bash
 cd examples/basic
-npm install
-npm run dev
+vp install
+vp run dev
 ```
 
 The example works with any OIDC provider by configuring the `.env` file:
@@ -524,6 +547,16 @@ VITE_CLIENT_ID=my-client-id
 ## Contributing
 
 Contributions are welcome! Please read our contributing guidelines and submit pull requests to our GitHub repository.
+
+This project uses [Vite+](https://viteplus.dev/) (`vp`) as its toolchain:
+
+```bash
+vp install     # Install dependencies
+vp check       # Format, lint, and type check
+vp test        # Run tests
+vp run build   # Build the plugin
+vp run ready   # Check, test, and build in one go
+```
 
 ## License
 
