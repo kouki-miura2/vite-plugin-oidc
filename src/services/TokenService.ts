@@ -23,6 +23,8 @@ export interface TokenGenerationRequest {
   scope?: string
   nonce?: string
   userProfile?: UserProfile
+  // Overrides the configured issuer, e.g. one derived from the request
+  issuer?: string
 }
 
 export class TokenService {
@@ -57,7 +59,7 @@ export class TokenService {
 
     // Generate access token
     const accessToken = this.jwtUtil.generateAccessToken({
-      issuer: this.issuer,
+      issuer: request.issuer || this.issuer,
       clientId,
       userId,
       expiresIn: this.tokenExpiration.accessToken,
@@ -75,7 +77,7 @@ export class TokenService {
     // Generate ID token if openid scope is requested
     if (scope && scope.includes('openid')) {
       const idToken = this.jwtUtil.generateIDToken({
-        issuer: this.issuer,
+        issuer: request.issuer || this.issuer,
         clientId,
         userId,
         expiresIn: this.tokenExpiration.idToken,
@@ -96,7 +98,7 @@ export class TokenService {
     request: Omit<TokenGenerationRequest, 'nonce' | 'userProfile'>,
   ): string {
     return this.jwtUtil.generateAccessToken({
-      issuer: this.issuer,
+      issuer: request.issuer || this.issuer,
       clientId: request.clientId,
       userId: request.userId,
       expiresIn: this.tokenExpiration.accessToken,
@@ -111,7 +113,7 @@ export class TokenService {
     const { clientId, userId, nonce, userProfile, scope } = request
 
     return this.jwtUtil.generateIDToken({
-      issuer: this.issuer,
+      issuer: request.issuer || this.issuer,
       clientId,
       userId,
       expiresIn: this.tokenExpiration.idToken,
@@ -123,7 +125,10 @@ export class TokenService {
   /**
    * Validate an access token
    */
-  validateAccessToken(token: string): {
+  validateAccessToken(
+    token: string,
+    issuer: string = this.issuer,
+  ): {
     valid: boolean
     payload?: unknown
     error?: string
@@ -143,7 +148,7 @@ export class TokenService {
     }
 
     // Verify issuer
-    if (result.payload.iss !== this.issuer) {
+    if (result.payload.iss !== issuer) {
       return {
         valid: false,
         error: 'Invalid token issuer',
@@ -159,6 +164,7 @@ export class TokenService {
   validateIDToken(
     token: string,
     expectedClientId?: string,
+    issuer: string = this.issuer,
   ): { valid: boolean; payload?: unknown; error?: string } {
     const result = this.jwtUtil.validateToken(token)
 
@@ -167,7 +173,7 @@ export class TokenService {
     }
 
     // Verify issuer
-    if (result.payload.iss !== this.issuer) {
+    if (result.payload.iss !== issuer) {
       return {
         valid: false,
         error: 'Invalid token issuer',

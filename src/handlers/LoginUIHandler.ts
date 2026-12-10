@@ -174,18 +174,8 @@ export class LoginUIHandler implements ILoginUIHandler {
           ),
         })
 
-        // Check if this is a test environment (redirect_uri contains localhost:3000)
-        const isTestEnvironment =
-          redirectUri && redirectUri.includes('localhost:3000')
-
-        // If we have all required parameters and not in test environment, generate authorization code and redirect directly to client
-        if (
-          clientId &&
-          redirectUri &&
-          codeChallenge &&
-          codeChallengeMethod &&
-          !isTestEnvironment
-        ) {
+        // If we have all required parameters, generate authorization code and redirect directly to client
+        if (clientId && redirectUri && codeChallenge && codeChallengeMethod) {
           console.log(
             'Login - All required parameters present, generating authorization code directly',
           )

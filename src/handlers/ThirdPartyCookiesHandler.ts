@@ -8,6 +8,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import type { Request, Response } from '../types/handlers.js'
 import type { OIDCPluginConfig } from '../types/config.js'
+import { getRequestOrigin } from '../utils/RequestUtil.js'
 
 // Get current directory for ES modules
 const __filename = fileURLToPath(import.meta.url)
@@ -44,20 +45,12 @@ export class ThirdPartyCookiesHandler {
    */
   async handleStep1(req: Request, res: Response): Promise<void> {
     try {
-      // Determine if we're in a secure context
-      const firstHeader = (value: string | string[] | undefined) =>
-        Array.isArray(value) ? value[0] : value
-      const hostHeader = firstHeader(req.headers['host'])
-      const protocol =
-        firstHeader(req.headers['x-forwarded-proto']) ||
-        (hostHeader?.includes('localhost') ? 'http' : 'https')
-      const isSecure = protocol === 'https'
-
-      // Build absolute URL for step2
-      const host = hostHeader || 'localhost:5173'
+      // Build absolute URL for step2 from the origin the browser used
+      const origin = getRequestOrigin(req)
+      const isSecure = origin.startsWith('https:')
       // Ensure proper path construction with basePath
       const basePathNormalized = this.basePath === '/' ? '' : this.basePath
-      const step2Url = `${protocol}://${host}${basePathNormalized}/protocol/openid-connect/3p-cookies/step2.html`
+      const step2Url = `${origin}${basePathNormalized}/protocol/openid-connect/3p-cookies/step2.html`
 
       // Generate cookie attributes based on environment
       const sameSiteCookieAttrs = isSecure

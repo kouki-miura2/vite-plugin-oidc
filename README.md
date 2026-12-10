@@ -149,10 +149,10 @@ src/
 
 ### Basic Configuration
 
-| Option     | Type     | Default                             | Description                  |
-| ---------- | -------- | ----------------------------------- | ---------------------------- |
-| `basePath` | `string` | `'/oidc'`                           | Base path for OIDC endpoints |
-| `issuer`   | `string` | `http://localhost:{port}{basePath}` | OIDC issuer URL              |
+| Option     | Type     | Default                     | Description                                                                                                             |
+| ---------- | -------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `basePath` | `string` | `'/oidc'`                   | Base path for OIDC endpoints                                                                                            |
+| `issuer`   | `string` | Request origin + `basePath` | OIDC issuer URL. By default it follows the host, port and protocol the browser used (e.g. `http://localhost:5173/oidc`) |
 
 ### User Configuration
 

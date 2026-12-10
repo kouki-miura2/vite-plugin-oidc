@@ -469,7 +469,7 @@ export class Logger {
           return 'Ensure code_challenge is base64url-encoded and 43-128 characters long'
         }
         if (parameter === 'redirect_uri') {
-          return 'Ensure redirect_uri is registered for this client and uses HTTPS (or HTTP for localhost)'
+          return 'Ensure redirect_uri is registered for this client and uses HTTP or HTTPS'
         }
         return 'Check that all required parameters are present and properly formatted'
 

@@ -54,7 +54,7 @@ export interface OIDCPluginConfig {
   // Base path for OIDC endpoints (default: '/oidc')
   basePath?: string
 
-  // Issuer URL (default: http://localhost:{port}{basePath})
+  // Issuer URL (default: the request's origin + basePath, e.g. http://localhost:5173/oidc)
   issuer?: string
 
   // JWT signing configuration

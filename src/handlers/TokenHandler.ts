@@ -24,6 +24,7 @@ import { TokenService } from '../services/TokenService.js'
 import { PKCEUtil } from '../utils/PKCEUtil.js'
 import { ValidationUtil } from '../utils/ValidationUtil.js'
 import { logger } from '../utils/Logger.js'
+import { resolveIssuer } from '../utils/RequestUtil.js'
 
 export class TokenHandler implements ITokenHandler {
   private store: InMemoryStore
@@ -90,6 +91,7 @@ export class TokenHandler implements ITokenHandler {
         const tokenResponse = this.exchangeCodeForTokens(
           params.code,
           params.code_verifier,
+          resolveIssuer(this.config, req),
         )
 
         // Get user info for logging
@@ -148,7 +150,11 @@ export class TokenHandler implements ITokenHandler {
     return ValidationUtil.validateTokenRequest(params, this.clients)
   }
 
-  exchangeCodeForTokens(code: string, codeVerifier: string): TokenResponse {
+  exchangeCodeForTokens(
+    code: string,
+    codeVerifier: string,
+    issuer?: string,
+  ): TokenResponse {
     // Retrieve and validate authorization code
     const authCode = this.store.getAuthorizationCode(code)
     if (!authCode) {
@@ -179,6 +185,7 @@ export class TokenHandler implements ITokenHandler {
       scope: authCode.scope,
       nonce: authCode.nonce,
       userProfile: user.profile,
+      issuer,
     })
 
     // Store the access token for later validation
