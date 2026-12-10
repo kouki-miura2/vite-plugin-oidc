@@ -159,39 +159,6 @@ export class TokenService {
   }
 
   /**
-   * Validate an ID token
-   */
-  validateIDToken(
-    token: string,
-    expectedClientId?: string,
-    issuer: string = this.issuer,
-  ): { valid: boolean; payload?: unknown; error?: string } {
-    const result = this.jwtUtil.validateToken(token)
-
-    if (!result.valid || !result.payload) {
-      return result
-    }
-
-    // Verify issuer
-    if (result.payload.iss !== issuer) {
-      return {
-        valid: false,
-        error: 'Invalid token issuer',
-      }
-    }
-
-    // Verify audience if provided
-    if (expectedClientId && result.payload.aud !== expectedClientId) {
-      return {
-        valid: false,
-        error: 'Invalid token audience',
-      }
-    }
-
-    return result
-  }
-
-  /**
    * Build ID token claims based on requested scope
    */
   private buildIDTokenClaims(

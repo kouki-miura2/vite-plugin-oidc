@@ -33,8 +33,6 @@ export class Logger {
   private static instance: Logger
   private logLevel: LogLevel = LogLevel.INFO
   private enableConsoleOutput: boolean = true
-  private logEntries: LogEntry[] = []
-  private maxLogEntries: number = 1000
 
   private constructor() {}
 
@@ -51,16 +49,12 @@ export class Logger {
   configure(options: {
     logLevel?: LogLevel
     enableConsoleOutput?: boolean
-    maxLogEntries?: number
   }): void {
     if (options.logLevel !== undefined) {
       this.logLevel = options.logLevel
     }
     if (options.enableConsoleOutput !== undefined) {
       this.enableConsoleOutput = options.enableConsoleOutput
-    }
-    if (options.maxLogEntries !== undefined) {
-      this.maxLogEntries = options.maxLogEntries
     }
   }
 
@@ -286,95 +280,6 @@ export class Logger {
   }
 
   /**
-   * Log system startup
-   */
-  logStartup(context: {
-    basePath: string
-    issuer: string
-    endpoints: string[]
-    clientCount: number
-    userCount: number
-  }): void {
-    this.info('OIDC Plugin initialized', {
-      basePath: context.basePath,
-      issuer: context.issuer,
-      endpoints: context.endpoints,
-      clientCount: context.clientCount,
-      userCount: context.userCount,
-    })
-  }
-
-  /**
-   * Log system shutdown
-   */
-  logShutdown(): void {
-    this.info('OIDC Plugin shutting down', {
-      totalRequests: this.logEntries.filter((e) => e.context?.endpoint).length,
-    })
-  }
-
-  /**
-   * Log production warning
-   */
-  logProductionWarning(): void {
-    this.warn(
-      '⚠️  vite-plugin-oidc is running in production mode. This plugin is intended for development only!',
-      {
-        environment: 'production',
-        recommendation: 'Use a proper OIDC provider in production',
-      },
-    )
-  }
-
-  /**
-   * Log validation error with helpful suggestions
-   */
-  logValidationError(
-    error: OIDCError,
-    context: LogContext & {
-      parameter?: string
-      expectedFormat?: string
-      suggestion?: string
-    },
-  ): void {
-    const message = `Parameter validation failed: ${error.error_description}`
-    const enhancedContext = {
-      ...context,
-      errorCode: error.error,
-      parameter: context.parameter,
-      expectedFormat: context.expectedFormat,
-      suggestion:
-        context.suggestion ||
-        this.getSuggestionForError(error.error, context.parameter),
-    }
-
-    this.error(message, enhancedContext, error)
-  }
-
-  /**
-   * Get recent log entries for debugging
-   */
-  getRecentLogs(count: number = 50): LogEntry[] {
-    return this.logEntries.slice(-count)
-  }
-
-  /**
-   * Get logs for specific endpoint
-   */
-  getLogsForEndpoint(endpoint: string, count: number = 50): LogEntry[] {
-    return this.logEntries
-      .filter((entry) => entry.context?.endpoint === endpoint)
-      .slice(-count)
-  }
-
-  /**
-   * Clear all log entries
-   */
-  clearLogs(): void {
-    this.logEntries = []
-  }
-
-  /**
    * Internal logging method
    */
   private log(
@@ -396,14 +301,6 @@ export class Logger {
       },
       error,
       timestamp: Date.now(),
-    }
-
-    // Add to log entries
-    this.logEntries.push(logEntry)
-
-    // Trim log entries if needed
-    if (this.logEntries.length > this.maxLogEntries) {
-      this.logEntries = this.logEntries.slice(-this.maxLogEntries)
     }
 
     // Console output
@@ -456,46 +353,6 @@ export class Logger {
       case LogLevel.DEBUG:
         console.debug(output)
         break
-    }
-  }
-
-  /**
-   * Get helpful suggestion for common errors
-   */
-  private getSuggestionForError(errorCode: string, parameter?: string): string {
-    switch (errorCode) {
-      case 'invalid_request':
-        if (parameter === 'code_challenge') {
-          return 'Ensure code_challenge is base64url-encoded and 43-128 characters long'
-        }
-        if (parameter === 'redirect_uri') {
-          return 'Ensure redirect_uri is registered for this client and uses HTTP or HTTPS'
-        }
-        return 'Check that all required parameters are present and properly formatted'
-
-      case 'unauthorized_client':
-        return 'Verify that the client_id is registered in the plugin configuration'
-
-      case 'unsupported_response_type':
-        return 'Only response_type=code is supported (Authorization Code Flow)'
-
-      case 'invalid_scope':
-        return 'Supported scopes are: openid, profile, email, address, phone'
-
-      case 'invalid_grant':
-        return 'Check that the authorization code is valid and not expired, and code_verifier matches the original code_challenge'
-
-      case 'unsupported_grant_type':
-        return 'Only grant_type=authorization_code is supported'
-
-      case 'invalid_client':
-        return 'Verify that the client_id exists in the plugin configuration'
-
-      case 'invalid_token':
-        return 'Ensure the access token is valid, not expired, and properly formatted as a Bearer token'
-
-      default:
-        return 'Check the OIDC specification for parameter requirements'
     }
   }
 }

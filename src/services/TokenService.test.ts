@@ -142,32 +142,6 @@ describe('TokenService', () => {
       expect(result.error).toContain('not an access token')
     })
 
-    it('should validate ID token', () => {
-      const token = tokenService.generateIDToken({
-        clientId: 'test_client',
-        userId: 'user123',
-        nonce: 'test-nonce',
-        userProfile: { sub: 'user123' },
-      })
-
-      const result = tokenService.validateIDToken(token, 'test_client')
-      expect(result.valid).toBe(true)
-      expect(result.payload).toBeTruthy()
-    })
-
-    it('should reject ID token with wrong audience', () => {
-      const token = tokenService.generateIDToken({
-        clientId: 'test_client',
-        userId: 'user123',
-        nonce: 'test-nonce',
-        userProfile: { sub: 'user123' },
-      })
-
-      const result = tokenService.validateIDToken(token, 'wrong_client')
-      expect(result.valid).toBe(false)
-      expect(result.error).toContain('Invalid token audience')
-    })
-
     it('should reject token with wrong issuer', () => {
       const wrongService = new TokenService(
         testConfig,

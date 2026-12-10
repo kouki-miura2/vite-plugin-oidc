@@ -4,15 +4,11 @@
  */
 
 import crypto from 'crypto'
-import type {
-  JWKSHandler as IJWKSHandler,
-  Request,
-  Response,
-} from '../types/handlers.js'
+import type { Request, Response } from '../types/handlers.js'
 import type { JWKSDocument, JWK } from '../types/oidc.js'
 import type { OIDCPluginConfig } from '../types/config.js'
 
-export class JWKSHandler implements IJWKSHandler {
+export class JWKSHandler {
   private config: OIDCPluginConfig
   private cachedJWKS: JWKSDocument | null = null
 

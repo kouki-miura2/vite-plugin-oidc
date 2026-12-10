@@ -3,11 +3,7 @@
  * Handles /token requests and manages token exchange
  */
 
-import type {
-  TokenHandler as ITokenHandler,
-  Request,
-  Response,
-} from '../types/handlers.js'
+import type { Request, Response } from '../types/handlers.js'
 import type {
   TokenParams,
   TokenResponse,
@@ -24,9 +20,9 @@ import { TokenService } from '../services/TokenService.js'
 import { PKCEUtil } from '../utils/PKCEUtil.js'
 import { ValidationUtil } from '../utils/ValidationUtil.js'
 import { logger } from '../utils/Logger.js'
-import { resolveIssuer } from '../utils/RequestUtil.js'
+import { readFormBody, resolveIssuer } from '../utils/RequestUtil.js'
 
-export class TokenHandler implements ITokenHandler {
+export class TokenHandler {
   private store: InMemoryStore
   private config: OIDCPluginConfig
   private users: UserAccount[]
@@ -208,7 +204,7 @@ export class TokenHandler implements ITokenHandler {
 
   private async parseTokenParams(req: Request): Promise<TokenParams> {
     // Parse form-encoded body
-    const body = await this.parseFormBody(req)
+    const body = await readFormBody(req)
 
     return {
       grant_type: body.grant_type || '',
@@ -217,24 +213,6 @@ export class TokenHandler implements ITokenHandler {
       client_id: body.client_id || '',
       code_verifier: body.code_verifier || '',
     }
-  }
-
-  private async parseFormBody(req: Request): Promise<Record<string, string>> {
-    const body = req.body
-    const params: Record<string, string> = {}
-
-    if (typeof body === 'string') {
-      // Parse URL-encoded form data
-      const searchParams = new URLSearchParams(body)
-      for (const [key, value] of searchParams.entries()) {
-        params[key] = value
-      }
-    } else if (typeof body === 'object' && body !== null) {
-      // Body is already parsed as an object
-      Object.assign(params, body)
-    }
-
-    return params
   }
 
   private generateRequestId(): string {
