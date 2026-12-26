@@ -73,16 +73,16 @@ export class LoginUIHandler {
     try {
       // Parse form data from request body
       const formData = await readFormBody(req)
-      const { username, password, return_to } = formData
+      const { sub, return_to } = formData
 
-      // Validate credentials
-      const user = this.validateCredentials(username, password)
+      // The user picked on the login page signs in without a password
+      const user = this.users.find((u) => u.profile.sub === sub)
 
       if (!user) {
-        // Authentication failed, redirect back to login with error
+        // Unknown user, redirect back to login with error
         const basePath = this.config.basePath || '/oidc'
         let errorUrl = `${basePath}/login?error=${encodeURIComponent(
-          'Invalid username or password',
+          'Unknown user',
         )}`
         if (return_to) {
           errorUrl += `&return_to=${encodeURIComponent(return_to)}`
@@ -100,7 +100,7 @@ export class LoginUIHandler {
 
       const session: Session = {
         sessionId,
-        userId: user.id,
+        userId: user.profile.sub,
         createdAt: Date.now(),
         expiresAt: sessionExpiration,
       }
@@ -152,7 +152,7 @@ export class LoginUIHandler {
           this.store.storeAuthorizationCode({
             code: authCode,
             clientId,
-            userId: user.id,
+            userId: user.profile.sub,
             redirectUri,
             codeChallenge,
             codeChallengeMethod,
@@ -236,23 +236,40 @@ export class LoginUIHandler {
       </div>`
       : ''
 
+    const userCards =
+      users.length > 0
+        ? users.map((user) => this.renderUserCard(user)).join('\n')
+        : '<p class="empty">No users configured. Add <code>users</code> to the plugin options.</p>'
+
     // Replace template variables (using global replace)
     return loginHTML
-      .replace(/\{\{title\}\}/g, this.config.loginUI?.title || 'OIDC Login')
       .replace(/\{\{errorMessage\}\}/g, errorMessage)
+      .replace(/\{\{userCards\}\}/g, () => userCards)
       .replace(/\{\{basePath\}\}/g, basePath)
       .replace(/\{\{returnTo\}\}/g, this.escapeHtml(returnTo || ''))
   }
 
-  private validateCredentials(
-    username: string,
-    password: string,
-  ): UserAccount | null {
-    return (
-      this.users.find(
-        (user) => user.username === username && user.password === password,
-      ) || null
-    )
+  // A submit button per user, showing every claim set in its profile.
+  // Spans only: a button may contain phrasing content only.
+  private renderUserCard(user: UserAccount): string {
+    const { name, picture, ...claims } = user.profile
+    const title = typeof name === 'string' && name ? name : user.profile.sub
+    const avatar =
+      typeof picture === 'string' && picture
+        ? `<img class="avatar" src="${this.escapeHtml(picture)}" alt="" />`
+        : ''
+    const rows = Object.entries(claims)
+      .filter(([, value]) => value !== undefined && value !== null)
+      .map(([key, value]) => {
+        const text = typeof value === 'string' ? value : JSON.stringify(value)
+        return `<span class="claim"><span class="key">${this.escapeHtml(key)}</span><span class="value">${this.escapeHtml(text)}</span></span>`
+      })
+      .join('')
+
+    return `<button type="submit" name="sub" value="${this.escapeHtml(user.profile.sub)}" class="card">
+        <span class="card-header">${avatar}<span class="name">${this.escapeHtml(title)}</span></span>
+        <span class="claims">${rows}</span>
+      </button>`
   }
 
   private generateSessionId(): string {

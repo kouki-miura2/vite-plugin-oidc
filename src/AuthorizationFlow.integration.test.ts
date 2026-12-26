@@ -45,9 +45,6 @@ describe('Authorization Flow Integration Tests', () => {
     // Set up test users
     users = [
       {
-        id: '1',
-        username: 'testuser',
-        password: 'password123',
         profile: {
           sub: '1',
           name: 'Test User',
@@ -56,9 +53,6 @@ describe('Authorization Flow Integration Tests', () => {
         },
       },
       {
-        id: '2',
-        username: 'admin',
-        password: 'admin123',
         profile: {
           sub: '2',
           name: 'Admin User',
@@ -146,15 +140,12 @@ describe('Authorization Flow Integration Tests', () => {
         'Content-Type',
         'text/html; charset=utf-8',
       )
+      // A card per configured user
       expect(mockResponse.end).toHaveBeenCalledWith(
-        expect.stringContaining('OIDC Login'),
-      )
-      // Note: New simple login form doesn't display user names
-      expect(mockResponse.end).toHaveBeenCalledWith(
-        expect.stringContaining('Username'),
+        expect.stringContaining('name="sub" value="1"'),
       )
       expect(mockResponse.end).toHaveBeenCalledWith(
-        expect.stringContaining('Password'),
+        expect.stringContaining('name="sub" value="2"'),
       )
     })
 
@@ -166,7 +157,7 @@ describe('Authorization Flow Integration Tests', () => {
         headers: {
           'content-type': 'application/x-www-form-urlencoded',
         },
-        body: 'username=testuser&password=password123&return_to=%2Foidc%2Fauthorize%3Fclient_id%3Dtest_client%26redirect_uri%3Dhttp%3A%2F%2Flocalhost%3A3000%2Fcallback%26response_type%3Dcode%26code_challenge%3DE9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM%26code_challenge_method%3DS256%26state%3Dtest_state',
+        body: 'sub=1&return_to=%2Foidc%2Fauthorize%3Fclient_id%3Dtest_client%26redirect_uri%3Dhttp%3A%2F%2Flocalhost%3A3000%2Fcallback%26response_type%3Dcode%26code_challenge%3DE9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM%26code_challenge_method%3DS256%26state%3Dtest_state',
         query: {},
       }
 
@@ -206,7 +197,7 @@ describe('Authorization Flow Integration Tests', () => {
         headers: {
           'content-type': 'application/x-www-form-urlencoded',
         },
-        body: `username=testuser&password=password123&return_to=${encodeURIComponent(
+        body: `sub=1&return_to=${encodeURIComponent(
           // As built by /authorize: relative to the plugin's basePath
           '/authorize?client_id=test_client&redirect_uri=https%3A%2F%2Fattacker.example%2Fcb&response_type=code&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&state=s',
         )}`,
@@ -234,7 +225,7 @@ describe('Authorization Flow Integration Tests', () => {
         headers: {
           'content-type': 'application/x-www-form-urlencoded',
         },
-        body: `username=testuser&password=password123&return_to=${encodeURIComponent(
+        body: `sub=1&return_to=${encodeURIComponent(
           'https://attacker.example/authorize',
         )}`,
         query: {},
@@ -257,7 +248,7 @@ describe('Authorization Flow Integration Tests', () => {
         headers: {
           'content-type': 'application/x-www-form-urlencoded',
         },
-        body: 'username=testuser&password=wrongpassword&return_to=%2Foidc%2Fauthorize%3Fclient_id%3Dtest_client',
+        body: 'sub=unknown&return_to=%2Foidc%2Fauthorize%3Fclient_id%3Dtest_client',
         query: {},
       }
 
@@ -271,7 +262,7 @@ describe('Authorization Flow Integration Tests', () => {
       )
       expect(mockResponse.setHeader).toHaveBeenCalledWith(
         'Location',
-        expect.stringContaining('Invalid%20username%20or%20password'),
+        expect.stringContaining('Unknown%20user'),
       )
     })
   })
@@ -551,7 +542,7 @@ describe('Authorization Flow Integration Tests', () => {
         headers: {
           'content-type': 'application/x-www-form-urlencoded',
         },
-        body: 'username=admin&password=admin123&return_to=%2Foidc%2Fauthorize%3Fclient_id%3Dtest_client',
+        body: 'sub=2&return_to=%2Foidc%2Fauthorize%3Fclient_id%3Dtest_client',
         query: {},
       }
 
@@ -575,7 +566,7 @@ describe('Authorization Flow Integration Tests', () => {
 
     it('should display login page with error for invalid user', async () => {
       const loginRequest: Request = {
-        url: '/oidc/login?error=Invalid%20username%20or%20password&return_to=%2Foidc%2Fauthorize',
+        url: '/oidc/login?error=Unknown%20user&return_to=%2Foidc%2Fauthorize',
         method: 'GET',
         headers: {},
         query: {},
@@ -585,7 +576,7 @@ describe('Authorization Flow Integration Tests', () => {
 
       expect(mockResponse.statusCode).toBe(200)
       expect(mockResponse.end).toHaveBeenCalledWith(
-        expect.stringContaining('Invalid username or password'),
+        expect.stringContaining('Unknown user'),
       )
       expect(mockResponse.end).toHaveBeenCalledWith(
         expect.stringContaining('error'),

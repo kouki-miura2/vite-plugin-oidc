@@ -32,9 +32,6 @@ describe('TokenHandler', () => {
 
   const testUsers: UserAccount[] = [
     {
-      id: '1',
-      username: 'testuser',
-      password: 'password123',
       profile: {
         sub: '1',
         name: 'Test User',

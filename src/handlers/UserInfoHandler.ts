@@ -218,7 +218,7 @@ export class UserInfoHandler {
   }
 
   getUserInfo(userId: string): UserProfile | null {
-    const user = this.users.find((u) => u.id === userId)
+    const user = this.users.find((u) => u.profile.sub === userId)
     if (!user) {
       return null
     }

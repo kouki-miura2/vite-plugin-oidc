@@ -199,7 +199,7 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
       expect(authResponse.statusCode).toBe(302)
       expect(authResponse.headers['Location']).toContain('/login?return_to=')
 
-      // Step 2: Login Page - Should display login form
+      // Step 2: Login Page - Should display the user cards
       const loginPageUrl = authResponse.headers['Location']!.replace(
         '/oidc',
         '',
@@ -210,11 +210,10 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
       expect(loginPageResponse.headers['Content-Type']).toBe(
         'text/html; charset=utf-8',
       )
-      expect(loginPageResponse.body).toContain('Test Client') // Updated title
-      expect(loginPageResponse.body).toContain('Username')
+      expect(loginPageResponse.body).toContain('name="sub"')
 
-      // Step 3: Login Form Submission - Should authenticate and redirect
-      const loginFormData = `username=johndoe&password=password123&return_to=${encodeURIComponent(
+      // Step 3: Card Selection - Should sign in and redirect
+      const loginFormData = `sub=johndoe&return_to=${encodeURIComponent(
         authUrl,
       )}`
       const loginSubmitResponse = await makeRequest(
@@ -350,51 +349,89 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
         'text/html; charset=utf-8',
       )
 
-      // Verify login form is displayed (new simple form doesn't show user names)
-      expect(loginPageResponse.body).toContain('Username')
-      expect(loginPageResponse.body).toContain('Password')
-      expect(loginPageResponse.body).toContain('Sign In')
-
-      // Verify login form elements
-      expect(loginPageResponse.body).toContain('username')
-      expect(loginPageResponse.body).toContain('password')
+      // A card per user, showing the claims set in its profile
+      expect(loginPageResponse.body).toContain('name="sub" value="johndoe"')
+      expect(loginPageResponse.body).toContain('John Doe')
+      expect(loginPageResponse.body).toContain('john.doe@example.com')
+      expect(loginPageResponse.body).toContain('name="sub" value="testuser"')
+      expect(loginPageResponse.body).toContain('name="sub" value="2"')
+      expect(loginPageResponse.body).not.toContain('type="password"')
       expect(loginPageResponse.body).toContain('return_to')
     })
 
-    it('should authenticate different users correctly', async () => {
-      // Test login with different user credentials
-      const users = [{ username: 'johndoe', password: 'password123' }]
-
-      for (const user of users) {
-        const returnTo =
-          '/authorize?client_id=test_client&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fcallback&response_type=code&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&state=test&scope=openid'
-        const loginFormData = `username=${user.username}&password=${
-          user.password
-        }&return_to=${encodeURIComponent(returnTo)}`
+    it.each([
+      { sub: 'johndoe', name: 'John Doe' },
+      { sub: 'testuser', name: 'Test User' },
+      { sub: '2', name: 'Admin User' },
+    ])(
+      'should issue tokens for the selected user $sub',
+      async ({ sub, name }) => {
+        const { codeVerifier, codeChallenge } =
+          PKCETestHelper.generateValidPKCEPair()
+        const redirectUri = 'http://localhost:3000/callback'
+        const formHeaders = {
+          'content-type': 'application/x-www-form-urlencoded',
+        }
+        const returnTo = `/authorize?${new URLSearchParams({
+          client_id: 'test_client',
+          redirect_uri: redirectUri,
+          response_type: 'code',
+          code_challenge: codeChallenge,
+          code_challenge_method: 'S256',
+          state: 'test',
+          scope: 'openid profile',
+        })}`
 
         const loginResponse = await makeRequest(
           'POST',
           '/login',
-          {
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          loginFormData,
+          formHeaders,
+          new URLSearchParams({ sub, return_to: returnTo }).toString(),
         )
 
         expect(loginResponse.statusCode).toBe(302)
         expect(loginResponse.headers['Set-Cookie']).toMatch(/oidc_session=/)
-        expect(loginResponse.headers['Location']).toContain(
-          'http://localhost:3000/callback?code=',
-        )
-      }
-    })
+        const callback = new URL(loginResponse.headers['Location'])
+        expect(callback.origin + callback.pathname).toBe(redirectUri)
+        expect(callback.searchParams.get('state')).toBe('test')
 
-    it('should reject invalid user credentials', async () => {
+        const tokenResponse = await makeRequest(
+          'POST',
+          '/token',
+          formHeaders,
+          new URLSearchParams({
+            grant_type: 'authorization_code',
+            code: callback.searchParams.get('code')!,
+            redirect_uri: redirectUri,
+            client_id: 'test_client',
+            code_verifier: codeVerifier,
+          }).toString(),
+        )
+
+        expect(tokenResponse.statusCode).toBe(200)
+        const { access_token } = JSON.parse(tokenResponse.body)
+
+        const userInfoResponse = await makeRequest('GET', '/userinfo', {
+          authorization: `Bearer ${access_token}`,
+        })
+
+        expect(userInfoResponse.statusCode).toBe(200)
+        expect(JSON.parse(userInfoResponse.body)).toMatchObject({ sub, name })
+      },
+    )
+
+    it.each([
+      { case: 'an unknown user', selection: 'sub=invalid_user&' },
+      { case: 'no selected user', selection: '' },
+      {
+        case: 'the old username and password form',
+        selection: 'username=johndoe&password=password123&',
+      },
+    ])('should reject $case', async ({ selection }) => {
       const returnTo =
         '/authorize?client_id=test_client&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fcallback&response_type=code&code_challenge=test&code_challenge_method=S256&state=test&scope=openid'
 
-      // Test with invalid username
-      const invalidUserData = `username=invalid_user&password=admin123&return_to=${encodeURIComponent(
+      const invalidUserData = `${selection}return_to=${encodeURIComponent(
         returnTo,
       )}`
       const invalidUserResponse = await makeRequest(
@@ -409,29 +446,12 @@ describe('End-to-End OIDC Authorization Code Flow + PKCE Integration Tests', () 
       expect(invalidUserResponse.statusCode).toBe(302)
       expect(invalidUserResponse.headers['Location']).toContain('/login?error=')
       expect(invalidUserResponse.headers['Location']).toContain(
-        'Invalid%20username%20or%20password',
+        'Unknown%20user',
       )
-
-      // Test with invalid password
-      const invalidPasswordData = `username=johndoe&password=wrongpassword&return_to=${encodeURIComponent(
-        returnTo,
-      )}`
-      const invalidPasswordResponse = await makeRequest(
-        'POST',
-        '/login',
-        {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        invalidPasswordData,
+      expect(invalidUserResponse.headers['Location']).toContain(
+        `return_to=${encodeURIComponent(returnTo)}`,
       )
-
-      expect(invalidPasswordResponse.statusCode).toBe(302)
-      expect(invalidPasswordResponse.headers['Location']).toContain(
-        '/login?error=',
-      )
-      expect(invalidPasswordResponse.headers['Location']).toContain(
-        'Invalid%20username%20or%20password',
-      )
+      expect(invalidUserResponse.headers['Set-Cookie']).toBeUndefined()
     })
   })
 })

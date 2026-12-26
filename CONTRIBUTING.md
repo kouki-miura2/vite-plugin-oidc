@@ -150,8 +150,6 @@ vite-plugin-oidc/
 │   ├── middleware/         # Express-style middleware
 │   │   └── index.ts
 │   └── index.ts            # Main entry point
-├── examples/               # Example applications
-│   └── basic/              # Basic OIDC client example
 └── dist/                   # Build output
 ```
 
@@ -187,16 +185,6 @@ pnpm test:coverage
 - Test both success and error cases
 - Mock external dependencies where appropriate
 
-### Example Application
-
-The `examples/basic/` directory contains a working example of an OIDC client that can be used to test the plugin:
-
-```bash
-cd examples/basic
-pnpm i
-pnpm dev
-```
-
 ## Submitting Changes
 
 ### Pull Request Process
@@ -216,10 +204,10 @@ pnpm dev
    pnpm build
    ```
 
-4. **Format your code** with Prettier:
+4. **Format your code** with Vite+ (Oxfmt):
 
    ```bash
-   pnpm exec prettier . --write
+   pnpm fmt
    ```
 
 5. **Commit your changes** (with a clear commit message):

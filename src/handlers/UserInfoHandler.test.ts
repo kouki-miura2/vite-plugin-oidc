@@ -24,9 +24,6 @@ describe('UserInfoHandler', () => {
     // Setup test users
     testUsers = [
       {
-        id: '1',
-        username: 'testuser',
-        password: 'password',
         profile: {
           sub: '1',
           name: 'Test User',
@@ -40,9 +37,6 @@ describe('UserInfoHandler', () => {
         },
       },
       {
-        id: '2',
-        username: 'admin',
-        password: 'admin123',
         profile: {
           sub: '2',
           name: 'Admin User',

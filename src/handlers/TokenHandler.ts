@@ -169,7 +169,7 @@ export class TokenHandler {
     }
 
     // Find the user
-    const user = this.users.find((u) => u.id === authCode.userId)
+    const user = this.users.find((u) => u.profile.sub === authCode.userId)
     if (!user) {
       throw new Error('User not found')
     }

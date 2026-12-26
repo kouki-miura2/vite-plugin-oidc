@@ -374,10 +374,8 @@ describe('Vite Plugin OIDC Integration Tests', () => {
 
         const responseBody = (mockResponse.end as ReturnType<typeof vi.fn>).mock
           .calls[0][0] as string
-        expect(responseBody).toContain('Test Client') // Updated title
-        expect(responseBody).toContain('Username')
-        expect(responseBody).toContain('Password')
-        // Note: New simple login form doesn't display user names
+        expect(responseBody).toContain('name="sub" value="johndoe"')
+        expect(responseBody).toContain('John Doe')
       })
 
       it('should handle login form submission', async () => {
@@ -387,7 +385,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
           headers: {
             'content-type': 'application/x-www-form-urlencoded',
           },
-          body: 'username=johndoe&password=password123&return_to=%2Fauthorize%3Fclient_id%3Dtest_client',
+          body: 'sub=johndoe&return_to=%2Fauthorize%3Fclient_id%3Dtest_client',
         }
 
         await middleware(request, mockResponse, vi.fn())
@@ -403,14 +401,14 @@ describe('Vite Plugin OIDC Integration Tests', () => {
         )
       })
 
-      it('should handle invalid login credentials', async () => {
+      it('should reject an unknown user', async () => {
         const request: MockRequest = {
           method: 'POST',
           url: '/login',
           headers: {
             'content-type': 'application/x-www-form-urlencoded',
           },
-          body: 'username=johndoe&password=wrongpassword&return_to=%2Fauthorize%3Fclient_id%3Dtest_client',
+          body: 'sub=unknown&return_to=%2Fauthorize%3Fclient_id%3Dtest_client',
         }
 
         await middleware(request, mockResponse, vi.fn())
@@ -422,7 +420,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
         )
         expect(mockResponse.setHeader).toHaveBeenCalledWith(
           'Location',
-          expect.stringContaining('Invalid%20username%20or%20password'),
+          expect.stringContaining('Unknown%20user'),
         )
       })
     })
@@ -666,7 +664,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
         headers: {
           'content-type': 'application/x-www-form-urlencoded',
         },
-        body: 'username=johndoe&password=password123&return_to=%2Fauthorize%3Fclient_id%3Dtest_client%26redirect_uri%3Dhttp%3A%2F%2Flocalhost%3A3000%2Fcallback%26response_type%3Dcode%26code_challenge%3Dtest_challenge%26code_challenge_method%3DS256%26state%3Dtest_state%26scope%3Dopenid%20profile',
+        body: 'sub=johndoe&return_to=%2Fauthorize%3Fclient_id%3Dtest_client%26redirect_uri%3Dhttp%3A%2F%2Flocalhost%3A3000%2Fcallback%26response_type%3Dcode%26code_challenge%3Dtest_challenge%26code_challenge_method%3DS256%26state%3Dtest_state%26scope%3Dopenid%20profile',
       }
 
       const loginSubmitResponse = {
@@ -741,9 +739,6 @@ describe('Vite Plugin OIDC Integration Tests', () => {
         },
         users: [
           {
-            id: 'custom1',
-            username: 'customuser',
-            password: 'custompass',
             profile: {
               sub: 'custom1',
               name: 'Custom User',
@@ -802,6 +797,81 @@ describe('Vite Plugin OIDC Integration Tests', () => {
       expect(consoleSpy).not.toHaveBeenCalledWith(
         expect.stringContaining('OIDC endpoints registered:'),
       )
+    })
+  })
+
+  describe('Default Client and User', () => {
+    const authorizeUrl = (redirectUri: string) =>
+      `/authorize?client_id=my-app&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&code_challenge=test_challenge&code_challenge_method=S256`
+
+    const getMiddleware = (config?: OIDCPluginConfig) => {
+      oidcPlugin(config).configureServer!(mockServer as never)
+      return (mockServer.middlewares.use as ReturnType<typeof vi.fn>).mock
+        .calls[0][1]
+    }
+
+    it('should sign in as johndoe and return to http://localhost:5173/ with no configuration', async () => {
+      const middleware = getMiddleware()
+
+      await middleware(
+        {
+          method: 'POST',
+          url: '/login',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: `sub=johndoe&return_to=${encodeURIComponent(authorizeUrl('http://localhost:5173/'))}`,
+        },
+        mockResponse,
+        vi.fn(),
+      )
+
+      expect(mockResponse.statusCode).toBe(302)
+      expect(mockResponse.setHeader).toHaveBeenCalledWith(
+        'Location',
+        expect.stringMatching(/^http:\/\/localhost:5173\/\?code=/),
+      )
+    })
+
+    it('should accept my-app with http://localhost:5173/ when clients is omitted', async () => {
+      const middleware = getMiddleware()
+
+      await middleware(
+        {
+          method: 'GET',
+          url: authorizeUrl('http://localhost:5173/'),
+          headers: {},
+        },
+        mockResponse,
+        vi.fn(),
+      )
+
+      expect(mockResponse.statusCode).toBe(302)
+      expect(mockResponse.setHeader).toHaveBeenCalledWith(
+        'Location',
+        expect.stringContaining('/login?return_to='),
+      )
+    })
+
+    it('should replace the default client when clients is set', async () => {
+      const middleware = getMiddleware({
+        clients: [
+          {
+            client_id: 'other-app',
+            redirect_uris: ['http://localhost:5173/'],
+          },
+        ],
+      })
+
+      await middleware(
+        {
+          method: 'GET',
+          url: authorizeUrl('http://localhost:5173/'),
+          headers: {},
+        },
+        mockResponse,
+        vi.fn(),
+      )
+
+      expect(mockResponse.statusCode).toBe(401)
     })
   })
 

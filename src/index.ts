@@ -33,8 +33,19 @@ const defaultConfig: Required<OIDCPluginConfig> = {
     algorithm: 'HS256',
     secret: 'dev-secret-key-change-in-production',
   },
-  users: [],
-  clients: [],
+  users: [
+    {
+      profile: {
+        sub: 'johndoe',
+      },
+    },
+  ],
+  clients: [
+    {
+      client_id: 'my-app',
+      redirect_uris: ['http://localhost:5173/'],
+    },
+  ],
   tokenExpiration: {
     authorizationCode: 600, // 10 minutes
     accessToken: 3600, // 1 hour
@@ -42,9 +53,6 @@ const defaultConfig: Required<OIDCPluginConfig> = {
   },
   development: {
     enableLogging: true,
-  },
-  loginUI: {
-    title: 'OIDC Login',
   },
 }
 

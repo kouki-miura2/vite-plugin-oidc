@@ -3,7 +3,6 @@ import { defineConfig } from 'vite-plus'
 
 export default defineConfig({
   lint: {
-    ignorePatterns: ['examples/**'],
     plugins: ['oxc', 'typescript', 'unicorn'],
     categories: {
       correctness: 'warn',
