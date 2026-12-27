@@ -257,26 +257,4 @@ mgTOAiB6xz9KluD9MjOQKu8dHnU/b3p8ZjmqDOuKHtcKNe1jS2aqr2jidAn51QIDAQAB
       expect(typeof encoded).toBe('string')
     })
   })
-
-  describe('generateKeyId', () => {
-    it('should generate consistent key ID format', () => {
-      const keyId = (
-        handler as unknown as { generateKeyId: (algorithm: string) => string }
-      ).generateKeyId('HS256')
-
-      expect(keyId).toMatch(/^hs256-[a-f0-9]{8}$/)
-    })
-
-    it('should generate different key IDs for different algorithms', () => {
-      const hs256Id = (
-        handler as unknown as { generateKeyId: (algorithm: string) => string }
-      ).generateKeyId('HS256')
-      const rs256Id = (
-        handler as unknown as { generateKeyId: (algorithm: string) => string }
-      ).generateKeyId('RS256')
-
-      expect(hs256Id).toMatch(/^hs256-/)
-      expect(rs256Id).toMatch(/^rs256-/)
-    })
-  })
 })

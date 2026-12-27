@@ -34,7 +34,14 @@ export class UserInfoHandler {
     this.tokenService = tokenService
   }
 
-  async handleUserInfo(req: Request, res: Response): Promise<void> {
+  /**
+   * @param format Shapes the full profile instead of filtering it by scope
+   */
+  async handleUserInfo(
+    req: Request,
+    res: Response,
+    format?: (profile: UserProfile) => unknown,
+  ): Promise<void> {
     const requestId = this.generateRequestId()
 
     try {
@@ -130,11 +137,9 @@ export class UserInfoHandler {
         return
       }
 
-      // Filter user info based on token scope
-      const filteredUserInfo = this.filterUserInfoByScope(
-        userInfo,
-        validation.scope,
-      )
+      const body = format
+        ? format(userInfo)
+        : this.tokenService.buildUserClaims(userInfo, validation.scope)
 
       // Log successful userinfo response
       logger.logUserInfoSuccess({
@@ -148,7 +153,7 @@ export class UserInfoHandler {
       res.setHeader('Content-Type', 'application/json')
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('Pragma', 'no-cache')
-      res.end(JSON.stringify(filteredUserInfo))
+      res.end(JSON.stringify(body))
     } catch (error) {
       const oidcError = ValidationUtil.createErrorResponse(
         'server_error',
@@ -158,7 +163,6 @@ export class UserInfoHandler {
       logger.error(
         'UserInfo handler error',
         {
-          endpoint: '/userinfo',
           requestId,
           errorMessage:
             error instanceof Error ? error.message : 'Unknown error',
@@ -218,65 +222,13 @@ export class UserInfoHandler {
   }
 
   getUserInfo(userId: string): UserProfile | null {
-    const user = this.users.find((u) => u.id === userId)
+    const user = this.users.find((u) => u.profile.sub === userId)
     if (!user) {
       return null
     }
 
     // Return a copy of the user profile to avoid mutations
     return { ...user.profile }
-  }
-
-  /**
-   * Filter user info based on the scope of the access token
-   */
-  private filterUserInfoByScope(
-    userInfo: UserProfile,
-    scope?: string,
-  ): UserProfile {
-    if (!scope) {
-      // If no scope, return minimal info (just sub)
-      return { sub: userInfo.sub }
-    }
-
-    const scopes = scope.split(' ')
-    const filteredInfo: UserProfile = { sub: userInfo.sub }
-
-    // Include profile claims if profile scope is present
-    if (scopes.includes('profile')) {
-      if (userInfo.name) filteredInfo.name = userInfo.name
-      if (userInfo.given_name) filteredInfo.given_name = userInfo.given_name
-      if (userInfo.family_name) filteredInfo.family_name = userInfo.family_name
-      if (userInfo.picture) filteredInfo.picture = userInfo.picture
-      if (userInfo.locale) filteredInfo.locale = userInfo.locale
-    }
-
-    // Include email claims if email scope is present
-    if (scopes.includes('email')) {
-      if (userInfo.email) filteredInfo.email = userInfo.email
-      if (userInfo.email_verified !== undefined)
-        filteredInfo.email_verified = userInfo.email_verified
-    }
-
-    // Include any additional custom claims (always included for now)
-    Object.keys(userInfo).forEach((key) => {
-      if (
-        ![
-          'sub',
-          'name',
-          'given_name',
-          'family_name',
-          'email',
-          'email_verified',
-          'picture',
-          'locale',
-        ].includes(key)
-      ) {
-        filteredInfo[key] = userInfo[key]
-      }
-    })
-
-    return filteredInfo
   }
 
   private generateRequestId(): string {

@@ -142,7 +142,7 @@ describe('ValidationUtil', () => {
     })
 
     it('should reject invalid scope', () => {
-      const params = { ...validAuthParams, scope: 'openid invalid_scope' }
+      const params = { ...validAuthParams, scope: 'openid openid' }
       const result = ValidationUtil.validateAuthorizationRequest(
         params,
         mockClients,
@@ -241,11 +241,11 @@ describe('ValidationUtil', () => {
       expect(result.error?.error).toBe('invalid_scope')
     })
 
-    it('should reject unsupported scope', () => {
-      const result = ValidationUtil.validateScope('openid invalid_scope')
-      expect(result.isValid).toBe(false)
-      expect(result.error?.error).toBe('invalid_scope')
-      expect(result.error?.error_description).toContain('invalid_scope')
+    it('should ignore unknown scopes', () => {
+      const result = ValidationUtil.validateScope(
+        'openid offline_access api:read',
+      )
+      expect(result.isValid).toBe(true)
     })
 
     it('should reject duplicate scopes', () => {
@@ -253,6 +253,29 @@ describe('ValidationUtil', () => {
       expect(result.isValid).toBe(false)
       expect(result.error?.error).toBe('invalid_scope')
       expect(result.error?.error_description).toContain('Duplicate')
+    })
+  })
+
+  describe('isRegisteredRedirectUri', () => {
+    const isRegistered = (registered: string, uri: string) =>
+      ValidationUtil.isRegisteredRedirectUri(
+        { client_id: 'app', redirect_uris: [registered] },
+        uri,
+      )
+
+    it('should require an exact match without a wildcard', () => {
+      const uri = 'http://localhost:5173/'
+      expect(isRegistered(uri, uri)).toBe(true)
+      expect(isRegistered(uri, `${uri}deep`)).toBe(false)
+    })
+
+    it('should match any path under a trailing wildcard', () => {
+      const registered = 'http://localhost:5173/*'
+      expect(isRegistered(registered, 'http://localhost:5173/')).toBe(true)
+      expect(isRegistered(registered, 'http://localhost:5173/a/b?c=1')).toBe(
+        true,
+      )
+      expect(isRegistered(registered, 'http://localhost:51730/')).toBe(false)
     })
   })
 

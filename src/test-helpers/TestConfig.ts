@@ -10,9 +10,6 @@ export const getTestConfig = (
   const defaultTestConfig: OIDCPluginConfig = {
     users: [
       {
-        id: 'johndoe',
-        username: 'johndoe',
-        password: 'password123',
         profile: {
           sub: 'johndoe',
           name: 'John Doe',
@@ -24,9 +21,6 @@ export const getTestConfig = (
         },
       },
       {
-        id: 'testuser',
-        username: 'testuser',
-        password: 'password123',
         profile: {
           sub: 'testuser',
           name: 'Test User',
@@ -38,9 +32,6 @@ export const getTestConfig = (
         },
       },
       {
-        id: 'admin',
-        username: 'admin',
-        password: 'admin123',
         profile: {
           sub: '2',
           name: 'Admin User',
@@ -64,9 +55,6 @@ export const getTestConfig = (
         grant_types: ['authorization_code'],
       },
     ],
-    loginUI: {
-      title: 'Test Client',
-    },
     development: {
       enableLogging: false,
     },

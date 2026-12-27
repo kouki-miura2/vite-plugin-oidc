@@ -9,9 +9,6 @@ import type { UserAccount, OIDCPluginConfig } from '../types/config.js'
 import type { Request, Response } from '../types/handlers.js'
 import { TokenService } from '../services/TokenService.js'
 
-// Mock TokenService
-vi.mock('../services/TokenService.js')
-
 describe('UserInfoHandler', () => {
   let handler: UserInfoHandler
   let mockStore: InMemoryStore
@@ -24,9 +21,6 @@ describe('UserInfoHandler', () => {
     // Setup test users
     testUsers = [
       {
-        id: '1',
-        username: 'testuser',
-        password: 'password',
         profile: {
           sub: '1',
           name: 'Test User',
@@ -40,9 +34,6 @@ describe('UserInfoHandler', () => {
         },
       },
       {
-        id: '2',
-        username: 'admin',
-        password: 'admin123',
         profile: {
           sub: '2',
           name: 'Admin User',
@@ -73,10 +64,14 @@ describe('UserInfoHandler', () => {
       cleanup: vi.fn(),
     }
 
-    // Mock TokenService
-    mockTokenService = {
-      validateAccessToken: vi.fn(),
-    } as unknown as TokenService
+    // Real claims, stubbed token validation
+    mockTokenService = new TokenService(
+      { secret: 'test-secret-key' },
+      config.issuer!,
+      {},
+      config.basePath!,
+    )
+    vi.spyOn(mockTokenService, 'validateAccessToken')
 
     // Mock response
     mockResponse = {
@@ -302,7 +297,7 @@ describe('UserInfoHandler', () => {
       )
     })
 
-    it('should return minimal info when no scope is provided', async () => {
+    it('should return only custom claims when no scope is provided', async () => {
       const validToken: AccessToken = {
         token: 'valid_token',
         userId: '1',
@@ -328,7 +323,7 @@ describe('UserInfoHandler', () => {
 
       expect(mockResponse.statusCode).toBe(200)
       expect(mockResponse.end).toHaveBeenCalledWith(
-        JSON.stringify({ sub: '1' }),
+        JSON.stringify({ sub: '1', role: 'user' }),
       )
     })
 

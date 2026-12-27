@@ -45,16 +45,6 @@ export class LoginUIHandler {
       const returnTo = url.searchParams.get('return_to') || ''
       const error = url.searchParams.get('error') || undefined
 
-      // Debug logging
-      if (this.config.development?.enableLogging) {
-        console.log('[LoginUI] Page request', {
-          url: req.url,
-          returnTo,
-          error,
-          userAgent: req.headers['user-agent'],
-        })
-      }
-
       // Generate login HTML
       const loginHtml = this.generateLoginHTML(this.users, error, returnTo)
 
@@ -73,16 +63,16 @@ export class LoginUIHandler {
     try {
       // Parse form data from request body
       const formData = await readFormBody(req)
-      const { username, password, return_to } = formData
+      const { sub, return_to } = formData
 
-      // Validate credentials
-      const user = this.validateCredentials(username, password)
+      // The user picked on the login page signs in without a password
+      const user = this.users.find((u) => u.profile.sub === sub)
 
       if (!user) {
-        // Authentication failed, redirect back to login with error
-        const basePath = this.config.basePath || '/oidc'
+        // Unknown user, redirect back to login with error
+        const basePath = this.config.basePath ?? '/oidc'
         let errorUrl = `${basePath}/login?error=${encodeURIComponent(
-          'Invalid username or password',
+          'Unknown user',
         )}`
         if (return_to) {
           errorUrl += `&return_to=${encodeURIComponent(return_to)}`
@@ -100,7 +90,7 @@ export class LoginUIHandler {
 
       const session: Session = {
         sessionId,
-        userId: user.id,
+        userId: user.profile.sub,
         createdAt: Date.now(),
         expiresAt: sessionExpiration,
       }
@@ -146,13 +136,15 @@ export class LoginUIHandler {
         ) {
           // Generate authorization code
           const authCode = this.generateAuthorizationCode()
-          const codeExpiration = Date.now() + 10 * 60 * 1000 // 10 minutes
+          const codeExpiration =
+            Date.now() +
+            (this.config.tokenExpiration?.authorizationCode || 600) * 1000
 
           // Store authorization code
           this.store.storeAuthorizationCode({
             code: authCode,
             clientId,
-            userId: user.id,
+            userId: user.profile.sub,
             redirectUri,
             codeChallenge,
             codeChallengeMethod,
@@ -186,7 +178,7 @@ export class LoginUIHandler {
           // Fallback: redirect back to the authorization endpoint, which reports the
           // invalid request. Same-origin paths only, to avoid an open redirect.
           // return_to is relative to the plugin's mount point (basePath)
-          const basePath = (this.config.basePath || '/oidc').replace(/\/$/, '')
+          const basePath = this.config.basePath ?? '/oidc'
           res.statusCode = 302
           res.setHeader(
             'Location',
@@ -219,40 +211,45 @@ export class LoginUIHandler {
     error?: string,
     returnTo?: string,
   ): string {
-    const basePath = this.config.basePath || '/oidc'
-
-    // Debug mode - log when login page is generated
-    if (this.config.development?.enableLogging) {
-      console.log('[LoginUI] Generating login page', {
-        error,
-        returnTo,
-        userCount: users.length,
-      })
-    }
-
     const errorMessage = error
       ? `<div class="error">
         ${this.escapeHtml(error)}
       </div>`
       : ''
 
+    const userCards =
+      users.length > 0
+        ? users.map((user) => this.renderUserCard(user)).join('\n')
+        : '<p>No users configured. Add <code>users</code> to the plugin options.</p>'
+
     // Replace template variables (using global replace)
     return loginHTML
-      .replace(/\{\{title\}\}/g, this.config.loginUI?.title || 'OIDC Login')
       .replace(/\{\{errorMessage\}\}/g, errorMessage)
-      .replace(/\{\{basePath\}\}/g, basePath)
+      .replace(/\{\{userCards\}\}/g, () => userCards)
       .replace(/\{\{returnTo\}\}/g, this.escapeHtml(returnTo || ''))
   }
 
-  private validateCredentials(
-    username: string,
-    password: string,
-  ): UserAccount | null {
-    return (
-      this.users.find(
-        (user) => user.username === username && user.password === password,
-      ) || null
-    )
+  // A submit button per user, showing every claim set in its profile.
+  // Spans only: a button may contain phrasing content only.
+  private renderUserCard(user: UserAccount): string {
+    const { name, picture, ...claims } = user.profile
+    const title = typeof name === 'string' && name ? name : user.profile.sub
+    const avatar =
+      typeof picture === 'string' && picture
+        ? `<img class="avatar" src="${this.escapeHtml(picture)}" alt="" />`
+        : ''
+    const rows = Object.entries(claims)
+      .filter(([, value]) => value !== undefined && value !== null)
+      .map(([key, value]) => {
+        const text = typeof value === 'string' ? value : JSON.stringify(value)
+        return `<span class="key">${this.escapeHtml(key)}</span><span class="value">${this.escapeHtml(text)}</span>`
+      })
+      .join('')
+
+    return `<button type="submit" name="sub" value="${this.escapeHtml(user.profile.sub)}" class="card">
+        <span class="card-header">${avatar}<span class="name">${this.escapeHtml(title)}</span></span>
+        <span class="claims">${rows}</span>
+      </button>`
   }
 
   private generateSessionId(): string {

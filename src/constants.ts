@@ -18,6 +18,7 @@ export const KEYCLOAK_ENDPOINTS = {
   TOKEN: '/protocol/openid-connect/token',
   USERINFO: '/protocol/openid-connect/userinfo',
   LOGOUT: '/protocol/openid-connect/logout',
+  JWKS: '/protocol/openid-connect/certs',
 } as const
 
 // OIDC error codes
@@ -38,7 +39,7 @@ export const ERROR_CODES = {
 // Supported OIDC parameters
 export const SUPPORTED = {
   RESPONSE_TYPES: ['code'],
-  GRANT_TYPES: ['authorization_code'],
+  GRANT_TYPES: ['authorization_code', 'refresh_token'],
   CODE_CHALLENGE_METHODS: ['S256'],
   SCOPES: ['openid', 'profile', 'email'],
   CLAIMS: ['sub', 'name', 'email', 'email_verified'],

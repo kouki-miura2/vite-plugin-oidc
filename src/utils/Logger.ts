@@ -3,7 +3,11 @@
  * Provides clear error messages and debugging information for developers
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { OIDCError } from '../types/oidc.js'
+
+// Path of the request being handled, added to everything logged meanwhile
+export const currentEndpoint = new AsyncLocalStorage<string>()
 
 export enum LogLevel {
   ERROR = 0,
@@ -103,7 +107,6 @@ export class Logger {
     requestId?: string
   }): void {
     this.info('Authorization request received', {
-      endpoint: '/authorize',
       clientId: context.clientId,
       redirectUri: context.redirectUri,
       responseType: context.responseType,
@@ -124,7 +127,6 @@ export class Logger {
     requestId?: string
   }): void {
     this.info('Authorization successful', {
-      endpoint: '/authorize',
       clientId: context.clientId,
       userId: context.userId,
       authorizationCode: '[GENERATED]',
@@ -146,7 +148,6 @@ export class Logger {
     this.error(
       'Authorization request failed',
       {
-        endpoint: '/authorize',
         clientId: context.clientId,
         redirectUri: context.redirectUri,
         requestId: context.requestId,
@@ -167,7 +168,6 @@ export class Logger {
     requestId?: string
   }): void {
     this.info('Token request received', {
-      endpoint: '/token',
       clientId: context.clientId,
       grantType: context.grantType,
       authorizationCode: '[PRESENT]',
@@ -185,7 +185,6 @@ export class Logger {
     requestId?: string
   }): void {
     this.info('Token exchange successful', {
-      endpoint: '/token',
       clientId: context.clientId,
       userId: context.userId,
       scope: context.scope,
@@ -209,7 +208,6 @@ export class Logger {
     this.error(
       'Token request failed',
       {
-        endpoint: '/token',
         clientId: context.clientId,
         grantType: context.grantType,
         requestId: context.requestId,
@@ -230,7 +228,6 @@ export class Logger {
     requestId?: string
   }): void {
     this.info('UserInfo request received', {
-      endpoint: '/userinfo',
       userId: context.userId,
       clientId: context.clientId,
       scope: context.scope,
@@ -247,7 +244,6 @@ export class Logger {
     requestId?: string
   }): void {
     this.info('UserInfo request successful', {
-      endpoint: '/userinfo',
       userId: context.userId,
       clientId: context.clientId,
       requestId: context.requestId,
@@ -268,7 +264,6 @@ export class Logger {
     this.error(
       'UserInfo request failed',
       {
-        endpoint: '/userinfo',
         userId: context.userId,
         clientId: context.clientId,
         requestId: context.requestId,
@@ -296,6 +291,7 @@ export class Logger {
       level,
       message,
       context: {
+        endpoint: currentEndpoint.getStore(),
         ...context,
         timestamp: Date.now(),
       },

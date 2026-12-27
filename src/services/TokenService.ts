@@ -2,6 +2,7 @@
  * Token service for generating OIDC-compliant access tokens and ID tokens
  */
 
+import { DEFAULT_EXPIRATION } from '../constants.js'
 import { JWTUtil } from '../utils/JWTUtil.js'
 import type {
   UserProfile,
@@ -13,6 +14,7 @@ export interface TokenResponse {
   access_token: string
   token_type: string
   expires_in: number
+  refresh_token: string
   id_token?: string
   scope?: string
 }
@@ -56,14 +58,17 @@ export class TokenService {
    */
   generateTokens(request: TokenGenerationRequest): TokenResponse {
     const { clientId, userId, scope, nonce, userProfile } = request
+    const issuer = request.issuer || this.issuer
+    const userClaims = this.buildUserClaims(userProfile, scope)
 
     // Generate access token
     const accessToken = this.jwtUtil.generateAccessToken({
-      issuer: request.issuer || this.issuer,
+      issuer,
       clientId,
       userId,
       expiresIn: this.tokenExpiration.accessToken,
       scope,
+      userClaims,
     })
 
     // Prepare token response
@@ -71,18 +76,26 @@ export class TokenService {
       access_token: accessToken,
       token_type: 'Bearer',
       expires_in: this.tokenExpiration.accessToken,
+      // A self-contained JWT, because keycloak-js decodes it
+      refresh_token: this.jwtUtil.generateToken({
+        issuer,
+        audience: clientId,
+        subject: userId,
+        expiresIn: DEFAULT_EXPIRATION.SESSION,
+        additionalClaims: { typ: 'Refresh', scope },
+      }),
       scope,
     }
 
     // Generate ID token if openid scope is requested
     if (scope && scope.includes('openid')) {
       const idToken = this.jwtUtil.generateIDToken({
-        issuer: request.issuer || this.issuer,
+        issuer,
         clientId,
         userId,
         expiresIn: this.tokenExpiration.idToken,
         nonce,
-        userProfile: this.buildIDTokenClaims(userProfile, scope),
+        userProfile: userClaims,
       })
 
       tokenResponse.id_token = idToken
@@ -118,7 +131,7 @@ export class TokenService {
       userId,
       expiresIn: this.tokenExpiration.idToken,
       nonce,
-      userProfile: this.buildIDTokenClaims(userProfile, scope),
+      userProfile: this.buildUserClaims(userProfile, scope),
     })
   }
 
@@ -159,9 +172,30 @@ export class TokenService {
   }
 
   /**
-   * Build ID token claims based on requested scope
+   * Verify a refresh token and return whom it was issued for
    */
-  private buildIDTokenClaims(
+  verifyRefreshToken(
+    token: string,
+    clientId: string,
+    issuer: string = this.issuer,
+  ): { userId: string; scope?: string } {
+    const { payload } = this.jwtUtil.validateToken(token)
+
+    if (
+      payload?.typ !== 'Refresh' ||
+      payload.aud !== clientId ||
+      payload.iss !== issuer
+    ) {
+      throw new Error('Invalid refresh token')
+    }
+
+    return { userId: payload.sub, scope: payload.scope as string | undefined }
+  }
+
+  /**
+   * Build the claims of the tokens and the UserInfo response from the scope
+   */
+  buildUserClaims(
     userProfile?: UserProfile,
     scope?: string,
   ): Record<string, unknown> {

@@ -166,27 +166,9 @@ describe('Vite Plugin OIDC Integration Tests', () => {
       plugin.configureServer!(mockServer as never)
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('OIDC endpoints registered:'),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
         expect.stringContaining(
-          'Discovery: /oidc/.well-known/openid-configuration',
+          'Ready at /oidc (discovery: /oidc/.well-known/openid-configuration)',
         ),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Authorization: /oidc/authorize'),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Token: /oidc/token'),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('UserInfo: /oidc/userinfo'),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('JWKS: /oidc/jwks'),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Login UI: /oidc/login'),
       )
     })
 
@@ -200,7 +182,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
       plugin.configureServer!(mockServer as never)
 
       expect(consoleSpy).not.toHaveBeenCalledWith(
-        expect.stringContaining('OIDC endpoints registered:'),
+        expect.stringContaining('Ready at'),
       )
     })
 
@@ -374,10 +356,8 @@ describe('Vite Plugin OIDC Integration Tests', () => {
 
         const responseBody = (mockResponse.end as ReturnType<typeof vi.fn>).mock
           .calls[0][0] as string
-        expect(responseBody).toContain('Test Client') // Updated title
-        expect(responseBody).toContain('Username')
-        expect(responseBody).toContain('Password')
-        // Note: New simple login form doesn't display user names
+        expect(responseBody).toContain('name="sub" value="johndoe"')
+        expect(responseBody).toContain('John Doe')
       })
 
       it('should handle login form submission', async () => {
@@ -387,7 +367,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
           headers: {
             'content-type': 'application/x-www-form-urlencoded',
           },
-          body: 'username=johndoe&password=password123&return_to=%2Fauthorize%3Fclient_id%3Dtest_client',
+          body: 'sub=johndoe&return_to=%2Fauthorize%3Fclient_id%3Dtest_client',
         }
 
         await middleware(request, mockResponse, vi.fn())
@@ -403,14 +383,14 @@ describe('Vite Plugin OIDC Integration Tests', () => {
         )
       })
 
-      it('should handle invalid login credentials', async () => {
+      it('should reject an unknown user', async () => {
         const request: MockRequest = {
           method: 'POST',
           url: '/login',
           headers: {
             'content-type': 'application/x-www-form-urlencoded',
           },
-          body: 'username=johndoe&password=wrongpassword&return_to=%2Fauthorize%3Fclient_id%3Dtest_client',
+          body: 'sub=unknown&return_to=%2Fauthorize%3Fclient_id%3Dtest_client',
         }
 
         await middleware(request, mockResponse, vi.fn())
@@ -422,7 +402,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
         )
         expect(mockResponse.setHeader).toHaveBeenCalledWith(
           'Location',
-          expect.stringContaining('Invalid%20username%20or%20password'),
+          expect.stringContaining('Unknown%20user'),
         )
       })
     })
@@ -666,7 +646,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
         headers: {
           'content-type': 'application/x-www-form-urlencoded',
         },
-        body: 'username=johndoe&password=password123&return_to=%2Fauthorize%3Fclient_id%3Dtest_client%26redirect_uri%3Dhttp%3A%2F%2Flocalhost%3A3000%2Fcallback%26response_type%3Dcode%26code_challenge%3Dtest_challenge%26code_challenge_method%3DS256%26state%3Dtest_state%26scope%3Dopenid%20profile',
+        body: 'sub=johndoe&return_to=%2Fauthorize%3Fclient_id%3Dtest_client%26redirect_uri%3Dhttp%3A%2F%2Flocalhost%3A3000%2Fcallback%26response_type%3Dcode%26code_challenge%3Dtest_challenge%26code_challenge_method%3DS256%26state%3Dtest_state%26scope%3Dopenid%20profile',
       }
 
       const loginSubmitResponse = {
@@ -741,9 +721,6 @@ describe('Vite Plugin OIDC Integration Tests', () => {
         },
         users: [
           {
-            id: 'custom1',
-            username: 'customuser',
-            password: 'custompass',
             profile: {
               sub: 'custom1',
               name: 'Custom User',
@@ -778,7 +755,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
       )
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Initializing OIDC endpoints at /custom-oidc'),
+        expect.stringContaining('Ready at /custom-oidc'),
       )
     })
 
@@ -800,8 +777,83 @@ describe('Vite Plugin OIDC Integration Tests', () => {
 
       // Should not log since enableLogging is false
       expect(consoleSpy).not.toHaveBeenCalledWith(
-        expect.stringContaining('OIDC endpoints registered:'),
+        expect.stringContaining('Ready at'),
       )
+    })
+  })
+
+  describe('Default Client and User', () => {
+    const authorizeUrl = (redirectUri: string) =>
+      `/authorize?client_id=my-app&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&code_challenge=test_challenge&code_challenge_method=S256`
+
+    const getMiddleware = (config?: OIDCPluginConfig) => {
+      oidcPlugin(config).configureServer!(mockServer as never)
+      return (mockServer.middlewares.use as ReturnType<typeof vi.fn>).mock
+        .calls[0][1]
+    }
+
+    it('should sign in as johndoe and return to http://localhost:5173/ with no configuration', async () => {
+      const middleware = getMiddleware()
+
+      await middleware(
+        {
+          method: 'POST',
+          url: '/login',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: `sub=johndoe&return_to=${encodeURIComponent(authorizeUrl('http://localhost:5173/'))}`,
+        },
+        mockResponse,
+        vi.fn(),
+      )
+
+      expect(mockResponse.statusCode).toBe(302)
+      expect(mockResponse.setHeader).toHaveBeenCalledWith(
+        'Location',
+        expect.stringMatching(/^http:\/\/localhost:5173\/\?code=/),
+      )
+    })
+
+    it('should accept my-app with http://localhost:5173/ when clients is omitted', async () => {
+      const middleware = getMiddleware()
+
+      await middleware(
+        {
+          method: 'GET',
+          url: authorizeUrl('http://localhost:5173/'),
+          headers: {},
+        },
+        mockResponse,
+        vi.fn(),
+      )
+
+      expect(mockResponse.statusCode).toBe(302)
+      expect(mockResponse.setHeader).toHaveBeenCalledWith(
+        'Location',
+        expect.stringContaining('/login?return_to='),
+      )
+    })
+
+    it('should replace the default client when clients is set', async () => {
+      const middleware = getMiddleware({
+        clients: [
+          {
+            client_id: 'other-app',
+            redirect_uris: ['http://localhost:5173/'],
+          },
+        ],
+      })
+
+      await middleware(
+        {
+          method: 'GET',
+          url: authorizeUrl('http://localhost:5173/'),
+          headers: {},
+        },
+        mockResponse,
+        vi.fn(),
+      )
+
+      expect(mockResponse.statusCode).toBe(401)
     })
   })
 
@@ -832,488 +884,6 @@ describe('Vite Plugin OIDC Integration Tests', () => {
         '/oidc2',
         expect.any(Function),
       )
-    })
-  })
-
-  describe('Third Party Cookies Support (Keycloak-js Compatibility)', () => {
-    let middleware: unknown
-    let plugin: ReturnType<typeof oidcPlugin>
-
-    beforeEach(() => {
-      plugin = oidcPlugin(getTestConfig())
-
-      plugin.configureServer!(mockServer as never)
-
-      // Extract the registered middleware
-      const middlewareCall = (
-        mockServer.middlewares.use as ReturnType<typeof vi.fn>
-      ).mock.calls[0]
-      middleware = middlewareCall[1]
-    })
-
-    describe('3p-cookies Step1 Endpoint', () => {
-      it('should serve step1.html for 3rd party cookie detection', async () => {
-        const request: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/3p-cookies/step1.html',
-          headers: {
-            host: 'localhost:5173',
-          },
-        }
-
-        const step1Response = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(request, step1Response, vi.fn())
-
-        expect(step1Response.statusCode).toBe(200)
-        expect(step1Response.setHeader).toHaveBeenCalledWith(
-          'Content-Type',
-          'text/html; charset=utf-8',
-        )
-        expect(step1Response.setHeader).toHaveBeenCalledWith(
-          'Cache-Control',
-          'no-store, no-cache, must-revalidate',
-        )
-        expect(step1Response.setHeader).toHaveBeenCalledWith(
-          'Pragma',
-          'no-cache',
-        )
-
-        const html = (step1Response.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-        expect(html).toContain('<!doctype html>')
-        expect(html).toContain('checkStorageAccess')
-        expect(html).toContain('KEYCLOAK_3P_COOKIE')
-        expect(html).toContain(
-          'http://localhost:5173/oidc/protocol/openid-connect/3p-cookies/step2.html',
-        )
-      })
-
-      it('should generate correct step2 URL with custom basePath', async () => {
-        const customPlugin = oidcPlugin({
-          ...getTestConfig(),
-          basePath: '/auth',
-        })
-
-        customPlugin.configureServer!(mockServer as never)
-        const customMiddleware = (
-          mockServer.middlewares.use as ReturnType<typeof vi.fn>
-        ).mock.calls[1][1]
-
-        const request: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/3p-cookies/step1.html',
-          headers: {
-            host: 'localhost:5173',
-          },
-        }
-
-        const step1Response = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await customMiddleware(request, step1Response, vi.fn())
-
-        const html = (step1Response.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-        expect(html).toContain(
-          'http://localhost:5173/auth/protocol/openid-connect/3p-cookies/step2.html',
-        )
-      })
-
-      it('should set secure cookie attributes for HTTPS', async () => {
-        const request: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/3p-cookies/step1.html',
-          headers: {
-            host: 'example.com',
-            'x-forwarded-proto': 'https',
-          },
-        }
-
-        const step1Response = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(request, step1Response, vi.fn())
-
-        const html = (step1Response.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-        expect(html).toContain('Max-Age=60; SameSite=None; Secure')
-        expect(html).toContain('https://example.com')
-      })
-
-      it('should set non-secure cookie attributes for HTTP localhost', async () => {
-        const request: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/3p-cookies/step1.html',
-          headers: {
-            host: 'localhost:5173',
-          },
-        }
-
-        const step1Response = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(request, step1Response, vi.fn())
-
-        const html = (step1Response.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-        expect(html).toContain('Max-Age=60')
-        expect(html).not.toContain('SameSite=None; Secure')
-      })
-    })
-
-    describe('3p-cookies Step2 Endpoint', () => {
-      it('should serve step2.html for 3rd party cookie verification', async () => {
-        const request: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/3p-cookies/step2.html',
-          headers: {
-            host: 'localhost:5173',
-          },
-        }
-
-        const step2Response = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(request, step2Response, vi.fn())
-
-        expect(step2Response.statusCode).toBe(200)
-        expect(step2Response.setHeader).toHaveBeenCalledWith(
-          'Content-Type',
-          'text/html; charset=utf-8',
-        )
-        expect(step2Response.setHeader).toHaveBeenCalledWith(
-          'Cache-Control',
-          'no-store, no-cache, must-revalidate',
-        )
-        expect(step2Response.setHeader).toHaveBeenCalledWith(
-          'Pragma',
-          'no-cache',
-        )
-
-        const html = (step2Response.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-        expect(html).toContain('<!doctype html>')
-        expect(html).toContain("document.cookie.includes('KEYCLOAK_3P_COOKIE')")
-        expect(html).toContain('window.parent.postMessage')
-      })
-
-      it('should check for KEYCLOAK_3P_COOKIE and clear it', async () => {
-        const request: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/3p-cookies/step2.html',
-          headers: {
-            host: 'localhost:5173',
-          },
-        }
-
-        const step2Response = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(request, step2Response, vi.fn())
-
-        const html = (step2Response.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-        expect(html).toContain('KEYCLOAK_3P_COOKIE_SAMESITE=; Max-Age=0')
-        expect(html).toContain('KEYCLOAK_3P_COOKIE=; Max-Age=0')
-        expect(html).toContain('supported')
-        expect(html).toContain('unsupported')
-      })
-    })
-
-    describe('Login Status Iframe Endpoint (checkLoginIframe support)', () => {
-      it('should serve login-status-iframe.html for session checking', async () => {
-        const request: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/login-status-iframe.html',
-          headers: {
-            host: 'localhost:5173',
-          },
-        }
-
-        const iframeResponse = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(request, iframeResponse, vi.fn())
-
-        expect(iframeResponse.statusCode).toBe(200)
-        expect(iframeResponse.setHeader).toHaveBeenCalledWith(
-          'Content-Type',
-          'text/html; charset=utf-8',
-        )
-        expect(iframeResponse.setHeader).toHaveBeenCalledWith(
-          'Cache-Control',
-          'no-store, no-cache, must-revalidate',
-        )
-        expect(iframeResponse.setHeader).toHaveBeenCalledWith(
-          'Pragma',
-          'no-cache',
-        )
-
-        const html = (iframeResponse.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-        expect(html).toContain('<!doctype html>')
-        expect(html).toContain("window.addEventListener('message'")
-        expect(html).toContain('sessionState')
-      })
-
-      it('should handle message events for session status checking', async () => {
-        const request: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/login-status-iframe.html',
-          headers: {
-            host: 'localhost:5173',
-          },
-        }
-
-        const iframeResponse = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(request, iframeResponse, vi.fn())
-
-        const html = (iframeResponse.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-        expect(html).toContain('originParam')
-        expect(html).toContain('unchanged')
-        expect(html).toContain('event.source.postMessage')
-      })
-
-      it('should notify parent window when iframe is ready', async () => {
-        const request: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/login-status-iframe.html',
-          headers: {
-            host: 'localhost:5173',
-          },
-        }
-
-        const iframeResponse = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(request, iframeResponse, vi.fn())
-
-        const html = (iframeResponse.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-        expect(html).toContain('window.parent !== window')
-        expect(html).toContain("window.parent.postMessage('ready', '*')")
-      })
-    })
-
-    describe('Complete 3P Cookies Detection Flow', () => {
-      it('should complete full 3rd party cookie detection workflow', async () => {
-        // Step 1: Load step1.html
-        const step1Request: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/3p-cookies/step1.html',
-          headers: {
-            host: 'localhost:5173',
-          },
-        }
-
-        const step1Response = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(step1Request, step1Response, vi.fn())
-
-        expect(step1Response.statusCode).toBe(200)
-
-        const step1HTML = (step1Response.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-        expect(step1HTML).toContain('checkStorageAccess')
-        expect(step1HTML).toContain('attemptWithTestCookie')
-        expect(step1HTML).toContain(
-          '/protocol/openid-connect/3p-cookies/step2.html',
-        )
-
-        // Step 2: Load step2.html (after redirect from step1)
-        const step2Request: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/3p-cookies/step2.html',
-          headers: {
-            host: 'localhost:5173',
-            cookie:
-              'KEYCLOAK_3P_COOKIE=supported; KEYCLOAK_3P_COOKIE_SAMESITE=supported',
-          },
-        }
-
-        const step2Response = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(step2Request, step2Response, vi.fn())
-
-        expect(step2Response.statusCode).toBe(200)
-
-        const step2HTML = (step2Response.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-        expect(step2HTML).toContain(
-          "document.cookie.includes('KEYCLOAK_3P_COOKIE')",
-        )
-        expect(step2HTML).toContain('window.parent.postMessage')
-
-        // Step 3: Verify that the flow completes with postMessage to parent
-        expect(step2HTML).toContain('supported')
-        expect(step2HTML).toContain('unsupported')
-      })
-    })
-
-    describe('Keycloak-js checkLoginIframe Integration', () => {
-      it('should support Keycloak-js checkLoginIframe:true configuration', async () => {
-        // This simulates the Keycloak-js initialization with checkLoginIframe: true
-        // which loads the login-status-iframe.html in a hidden iframe
-
-        const iframeRequest: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/login-status-iframe.html',
-          headers: {
-            host: 'localhost:5173',
-            referer: 'http://localhost:5173/',
-          },
-        }
-
-        const iframeResponse = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(iframeRequest, iframeResponse, vi.fn())
-
-        expect(iframeResponse.statusCode).toBe(200)
-
-        const iframeHTML = (iframeResponse.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-
-        // Verify the iframe contains the necessary message handling logic
-        expect(iframeHTML).toContain("window.addEventListener('message'")
-        expect(iframeHTML).toContain('sessionState')
-        expect(iframeHTML).toContain("postMessage('ready'")
-
-        // This iframe is used by Keycloak-js to monitor session status
-        // without requiring full page redirects
-      })
-
-      it('should handle session state check messages', async () => {
-        const iframeRequest: MockRequest = {
-          method: 'GET',
-          url: '/protocol/openid-connect/login-status-iframe.html',
-          headers: {
-            host: 'localhost:5173',
-          },
-        }
-
-        const iframeResponse = {
-          ...mockResponse,
-          setHeader: vi.fn(),
-          end: vi.fn(),
-        }
-        await (
-          middleware as (
-            req: MockRequest,
-            res: MockResponse,
-            next: ReturnType<typeof vi.fn>,
-          ) => Promise<void>
-        )(iframeRequest, iframeResponse, vi.fn())
-
-        const iframeHTML = (iframeResponse.end as ReturnType<typeof vi.fn>).mock
-          .calls[0][0] as string
-
-        // Verify that the iframe responds to session state checks
-        expect(iframeHTML).toContain('parts.length === 2')
-        expect(iframeHTML).toContain(
-          "const response = sessionState + ' unchanged'",
-        )
-        expect(iframeHTML).toContain(
-          'event.source.postMessage(response, event.origin)',
-        )
-      })
     })
   })
 })

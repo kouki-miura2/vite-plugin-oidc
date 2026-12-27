@@ -15,10 +15,8 @@ export interface UserProfile {
   [key: string]: unknown // Additional custom claims
 }
 
+// A test user, identified by profile.sub. The login page signs in by picking its card.
 export interface UserAccount {
-  id: string
-  username: string
-  password: string
   profile: UserProfile
 }
 
@@ -46,10 +44,6 @@ export interface DevelopmentConfig {
   enableLogging?: boolean
 }
 
-export interface LoginUIConfig {
-  title?: string
-}
-
 export interface OIDCPluginConfig {
   // Base path for OIDC endpoints (default: '/oidc')
   basePath?: string
@@ -71,7 +65,4 @@ export interface OIDCPluginConfig {
 
   // Development settings
   development?: DevelopmentConfig
-
-  // Login UI customization
-  loginUI?: LoginUIConfig
 }

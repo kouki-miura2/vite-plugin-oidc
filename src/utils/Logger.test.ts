@@ -93,7 +93,6 @@ describe('Logger', () => {
 
       const output = lastOutput('info')
       expect(output).toContain('Authorization request received')
-      expect(output).toContain('"endpoint": "/authorize"')
       expect(output).toContain('"clientId": "test_client"')
     })
 
@@ -143,7 +142,7 @@ describe('Logger', () => {
         authorizationCode: 'code123',
         requestId: 'req_123',
       })
-      expect(lastOutput('info')).toContain('"endpoint": "/token"')
+      expect(lastOutput('info')).toContain('Token request received')
 
       testLogger.logUserInfoRequest({
         userId: 'user123',
@@ -151,7 +150,7 @@ describe('Logger', () => {
         scope: 'openid profile',
         requestId: 'req_123',
       })
-      expect(lastOutput('info')).toContain('"endpoint": "/userinfo"')
+      expect(lastOutput('info')).toContain('UserInfo request received')
     })
   })
 

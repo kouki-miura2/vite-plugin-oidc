@@ -161,7 +161,7 @@ describe('OIDC Plugin', () => {
       plugin.configureServer!(mockServer as never)
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Initializing OIDC endpoints at /oidc'),
+        expect.stringContaining('Ready at /oidc'),
       )
     })
 
@@ -175,7 +175,7 @@ describe('OIDC Plugin', () => {
       plugin.configureServer!(mockServer as never)
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Initializing OIDC endpoints at /oidc'),
+        expect.stringContaining('Ready at /oidc'),
       )
     })
 

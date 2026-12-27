@@ -98,7 +98,7 @@ export class ValidationUtil {
       }
     }
 
-    if (!client.redirect_uris.includes(params.redirect_uri)) {
+    if (!ValidationUtil.isRegisteredRedirectUri(client, params.redirect_uri)) {
       return {
         isValid: false,
         error: {
@@ -149,13 +149,10 @@ export class ValidationUtil {
     clients: ClientConfig[],
   ): ValidationResult {
     // Check required parameters
-    const requiredParams = [
-      'grant_type',
-      'code',
-      'redirect_uri',
-      'client_id',
-      'code_verifier',
-    ]
+    const isRefresh = params.grant_type === 'refresh_token'
+    const requiredParams = isRefresh
+      ? ['refresh_token', 'client_id']
+      : ['grant_type', 'code', 'redirect_uri', 'client_id', 'code_verifier']
 
     for (const param of requiredParams) {
       if (!params[param as keyof TokenParams]) {
@@ -169,13 +166,13 @@ export class ValidationUtil {
       }
     }
 
-    // Validate grant_type (only 'authorization_code' supported)
-    if (params.grant_type !== 'authorization_code') {
+    if (!isRefresh && params.grant_type !== 'authorization_code') {
       return {
         isValid: false,
         error: {
           error: 'unsupported_grant_type',
-          error_description: 'Only grant_type=authorization_code is supported',
+          error_description:
+            'Only grant_type=authorization_code and refresh_token are supported',
         },
       }
     }
@@ -192,6 +189,11 @@ export class ValidationUtil {
       }
     }
 
+    // The refresh token itself is verified when it is exchanged
+    if (isRefresh) {
+      return { isValid: true }
+    }
+
     // Validate redirect_uri
     if (!ValidationUtil.isValidRedirectUri(params.redirect_uri)) {
       return {
@@ -203,7 +205,7 @@ export class ValidationUtil {
       }
     }
 
-    if (!client.redirect_uris.includes(params.redirect_uri)) {
+    if (!ValidationUtil.isRegisteredRedirectUri(client, params.redirect_uri)) {
       return {
         isValid: false,
         error: {
@@ -253,7 +255,6 @@ export class ValidationUtil {
       }
     }
 
-    const supportedScopes = ['openid', 'profile', 'email', 'address', 'phone']
     const requestedScopes = scope.split(' ').filter((s) => s.length > 0)
 
     if (requestedScopes.length === 0) {
@@ -278,40 +279,20 @@ export class ValidationUtil {
       }
     }
 
-    // Check for unsupported scopes
-    const invalidScopes = requestedScopes.filter(
-      (s) => !supportedScopes.includes(s),
-    )
-    if (invalidScopes.length > 0) {
-      return {
-        isValid: false,
-        error: {
-          error: 'invalid_scope',
-          error_description: `Unsupported scope(s): ${invalidScopes.join(
-            ', ',
-          )}`,
-        },
-      }
-    }
-
-    // Validate individual scope format
-    const scopePattern = /^[a-zA-Z0-9_-]+$/
-    const invalidFormatScopes = requestedScopes.filter(
-      (s) => !scopePattern.test(s),
-    )
-    if (invalidFormatScopes.length > 0) {
-      return {
-        isValid: false,
-        error: {
-          error: 'invalid_scope',
-          error_description: `Invalid scope format: ${invalidFormatScopes.join(
-            ', ',
-          )}`,
-        },
-      }
-    }
-
+    // Unknown scopes are ignored, as OIDC Core recommends
     return { isValid: true }
+  }
+
+  /**
+   * Whether the client registered this redirect URI, either exactly or with a
+   * Keycloak-style trailing wildcard such as http://localhost:5173/*
+   */
+  static isRegisteredRedirectUri(client: ClientConfig, uri: string): boolean {
+    return client.redirect_uris.some(
+      (registered) =>
+        registered === uri ||
+        (registered.endsWith('/*') && uri.startsWith(registered.slice(0, -1))),
+    )
   }
 
   /**

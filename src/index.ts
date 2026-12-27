@@ -33,8 +33,19 @@ const defaultConfig: Required<OIDCPluginConfig> = {
     algorithm: 'HS256',
     secret: 'dev-secret-key-change-in-production',
   },
-  users: [],
-  clients: [],
+  users: [
+    {
+      profile: {
+        sub: 'johndoe',
+      },
+    },
+  ],
+  clients: [
+    {
+      client_id: 'my-app',
+      redirect_uris: ['http://localhost:5173/'],
+    },
+  ],
   tokenExpiration: {
     authorizationCode: 600, // 10 minutes
     accessToken: 3600, // 1 hour
@@ -42,9 +53,6 @@ const defaultConfig: Required<OIDCPluginConfig> = {
   },
   development: {
     enableLogging: true,
-  },
-  loginUI: {
-    title: 'OIDC Login',
   },
 }
 
@@ -57,6 +65,8 @@ const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
     ...defaultConfig,
     ...userConfig,
   }
+  // Paths are appended to basePath, so '/' becomes ''
+  config.basePath = config.basePath.replace(/\/$/, '')
   let middleware:
     | (((req: unknown, res: unknown, next: () => void) => Promise<void>) & {
         cleanup?: () => void
@@ -87,29 +97,18 @@ const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
         )
       }
 
-      if (config.development?.enableLogging) {
-        console.log(
-          `[vite-plugin-oidc] Initializing OIDC endpoints at ${config.basePath}`,
-        )
-      }
-
       // Create and register OIDC middleware
       middleware = createOIDCMiddleware(config) as typeof middleware
-      server.middlewares.use(config.basePath, middleware)
+      server.middlewares.use(config.basePath || '/', middleware)
 
       // Store cleanup function for buildEnd hook
       // Avoid process signal handlers that can interfere with Vite's shutdown
       // Let Vite handle the lifecycle through buildEnd hook instead
 
       if (config.development?.enableLogging) {
-        console.log(`[vite-plugin-oidc] OIDC endpoints registered:`)
-        const prefix = config.issuer || config.basePath
-        console.log(`  - Discovery: ${prefix}/.well-known/openid-configuration`)
-        console.log(`  - Authorization: ${prefix}/authorize`)
-        console.log(`  - Token: ${prefix}/token`)
-        console.log(`  - UserInfo: ${prefix}/userinfo`)
-        console.log(`  - JWKS: ${prefix}/jwks`)
-        console.log(`  - Login UI: ${prefix}/login`)
+        console.log(
+          `[vite-plugin-oidc] Ready at ${config.basePath || '/'} (discovery: ${config.basePath}/.well-known/openid-configuration)`,
+        )
       }
     },
     buildEnd() {
@@ -138,6 +137,15 @@ const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
 }
 
 export default oidcPlugin
+
+/**
+ * Creates the plugin with the endpoints of a Keycloak realm, for keycloak-js
+ */
+export const keycloak = ({
+  realm,
+  ...config
+}: { realm: string } & Omit<OIDCPluginConfig, 'basePath'>): Plugin =>
+  oidcPlugin({ ...config, basePath: `/realms/${encodeURIComponent(realm)}` })
 
 // Export types for consumers
 export type { OIDCPluginConfig } from './types/index.js'

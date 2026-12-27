@@ -26,7 +26,6 @@ export class LogoutHandler {
 
     try {
       this.logger.info('Logout request received', {
-        endpoint: '/logout',
         requestId,
         timestamp: Date.now(),
       })
@@ -46,7 +45,6 @@ export class LogoutHandler {
         this.store.deleteSession(sessionId)
 
         this.logger.info('Session terminated', {
-          endpoint: '/logout',
           sessionId: '[REDACTED]',
           requestId,
           timestamp: Date.now(),
@@ -70,7 +68,6 @@ export class LogoutHandler {
           }
 
           this.logger.info('Logout redirect', {
-            endpoint: '/logout',
             redirectUri: postLogoutRedirectUri,
             requestId,
             timestamp: Date.now(),
@@ -82,7 +79,6 @@ export class LogoutHandler {
           return
         } else {
           this.logger.warn('Invalid post_logout_redirect_uri', {
-            endpoint: '/logout',
             redirectUri: postLogoutRedirectUri,
             requestId,
             timestamp: Date.now(),
@@ -96,7 +92,6 @@ export class LogoutHandler {
       res.end('Logout successful')
 
       this.logger.info('Logout successful', {
-        endpoint: '/logout',
         requestId,
         timestamp: Date.now(),
       })
@@ -104,7 +99,6 @@ export class LogoutHandler {
       this.logger.error(
         'Logout handler error',
         {
-          endpoint: '/logout',
           requestId,
           errorMessage: error instanceof Error ? error.message : String(error),
           timestamp: Date.now(),
