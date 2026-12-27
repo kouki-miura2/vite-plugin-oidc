@@ -1,8 +1,8 @@
 {
   "name": "vite-plugin-oidc",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "type": "module",
-  "description": "A Vite plugin that provides OIDC server functionality for local development",
+  "description": "Mock OpenID Connect (OIDC) server for Vite: develop sign-in without Keycloak or another identity provider",
   "repository": {
     "type": "git",
     "url": "https://github.com/kouki-miura2/vite-plugin-oidc.git"
@@ -27,6 +27,9 @@
     "vite",
     "plugin",
     "oidc",
+    "openid-connect",
+    "keycloak",
+    "mock",
     "oauth2",
     "development"
   ],
