@@ -16,7 +16,10 @@ import type {
   ClientConfig,
   OIDCPluginConfig,
 } from '../types/config.js'
-import { TokenService } from '../services/TokenService.js'
+import {
+  TokenService,
+  type TokenGenerationRequest,
+} from '../services/TokenService.js'
 import { PKCEUtil } from '../utils/PKCEUtil.js'
 import { ValidationUtil } from '../utils/ValidationUtil.js'
 import { logger } from '../utils/Logger.js'
@@ -82,13 +85,17 @@ export class TokenHandler {
         return
       }
 
-      // Exchange authorization code for tokens
+      // Exchange the authorization code or refresh token for tokens
+      const isRefresh = params.grant_type === 'refresh_token'
       try {
-        const tokenResponse = this.exchangeCodeForTokens(
-          params.code,
-          params.code_verifier,
-          resolveIssuer(this.config, req),
-        )
+        const issuer = resolveIssuer(this.config, req)
+        const tokenResponse = isRefresh
+          ? this.refreshTokens(params.refresh_token!, params.client_id, issuer)
+          : this.exchangeCodeForTokens(
+              params.code,
+              params.code_verifier,
+              issuer,
+            )
 
         // Get user info for logging
         const authCode = this.store.getAuthorizationCode(params.code)
@@ -111,7 +118,9 @@ export class TokenHandler {
       } catch {
         const oidcError = ValidationUtil.createErrorResponse(
           'invalid_grant',
-          'Invalid authorization code or code verifier',
+          isRefresh
+            ? 'Invalid refresh token'
+            : 'Invalid authorization code or code verifier',
         )
         logger.logTokenError(oidcError, {
           clientId: params.client_id,
@@ -168,18 +177,44 @@ export class TokenHandler {
       throw new Error('Invalid code verifier')
     }
 
-    // Find the user
-    const user = this.users.find((u) => u.profile.sub === authCode.userId)
+    const tokenResponse = this.issueTokens({ ...authCode, issuer })
+
+    // Delete the authorization code (one-time use)
+    this.store.deleteAuthorizationCode(code)
+
+    return tokenResponse
+  }
+
+  private refreshTokens(
+    refreshToken: string,
+    clientId: string,
+    issuer: string,
+  ): TokenResponse {
+    const { userId, scope } = this.tokenService.verifyRefreshToken(
+      refreshToken,
+      clientId,
+      issuer,
+    )
+    return this.issueTokens({ clientId, userId, scope, issuer })
+  }
+
+  private issueTokens({
+    clientId,
+    userId,
+    scope,
+    nonce,
+    issuer,
+  }: Omit<TokenGenerationRequest, 'userProfile'>): TokenResponse {
+    const user = this.users.find((u) => u.profile.sub === userId)
     if (!user) {
       throw new Error('User not found')
     }
 
-    // Generate tokens using TokenService
     const tokenResponse = this.tokenService.generateTokens({
-      clientId: authCode.clientId,
-      userId: authCode.userId,
-      scope: authCode.scope,
-      nonce: authCode.nonce,
+      clientId,
+      userId,
+      scope,
+      nonce,
       userProfile: user.profile,
       issuer,
     })
@@ -188,16 +223,13 @@ export class TokenHandler {
     const tokenExpiration = this.tokenService.getTokenExpiration()
     const accessTokenData: AccessToken = {
       token: tokenResponse.access_token,
-      userId: authCode.userId,
-      clientId: authCode.clientId,
-      scope: authCode.scope,
+      userId,
+      clientId,
+      scope,
       expiresAt: Date.now() + tokenExpiration.accessToken * 1000,
     }
 
     this.store.storeAccessToken(accessTokenData)
-
-    // Delete the authorization code (one-time use)
-    this.store.deleteAuthorizationCode(code)
 
     return tokenResponse
   }
@@ -212,6 +244,7 @@ export class TokenHandler {
       redirect_uri: body.redirect_uri || '',
       client_id: body.client_id || '',
       code_verifier: body.code_verifier || '',
+      refresh_token: body.refresh_token,
     }
   }
 

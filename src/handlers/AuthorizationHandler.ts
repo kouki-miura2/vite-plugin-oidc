@@ -10,29 +10,22 @@ import type {
   OIDCError,
 } from '../types/oidc.js'
 import type { InMemoryStore, AuthorizationCode } from '../types/storage.js'
-import type {
-  UserAccount,
-  ClientConfig,
-  OIDCPluginConfig,
-} from '../types/config.js'
+import type { ClientConfig, OIDCPluginConfig } from '../types/config.js'
 import { ValidationUtil } from '../utils/ValidationUtil.js'
 import { logger } from '../utils/Logger.js'
 
 export class AuthorizationHandler {
   private store: InMemoryStore
   private config: OIDCPluginConfig
-  private users: UserAccount[]
   private clients: ClientConfig[]
 
   constructor(
     store: InMemoryStore,
     config: OIDCPluginConfig,
-    users: UserAccount[],
     clients: ClientConfig[],
   ) {
     this.store = store
     this.config = config
-    this.users = users
     this.clients = clients
   }
 
@@ -68,7 +61,7 @@ export class AuthorizationHandler {
         const isRegisteredRedirectUri = this.clients.some(
           (client) =>
             client.client_id === params.client_id &&
-            client.redirect_uris.includes(params.redirect_uri),
+            ValidationUtil.isRegisteredRedirectUri(client, params.redirect_uri),
         )
         this.sendErrorResponse(
           res,
@@ -80,8 +73,11 @@ export class AuthorizationHandler {
         return
       }
 
-      // Check if this is a silent SSO check (from iframe)
-      const isSilentCheck = this.isSilentSSOCheck(req)
+      // prompt=none: report an error instead of showing the login page
+      const isSilentCheck =
+        new URL(req.url || '', 'http://localhost').searchParams.get(
+          'prompt',
+        ) === 'none'
 
       // Check if user is already authenticated (has session)
       const sessionId = this.getSessionFromRequest(req)
@@ -230,29 +226,6 @@ export class AuthorizationHandler {
       }
     })
     return cookies
-  }
-
-  private isSilentSSOCheck(req: Request): boolean {
-    // Check for prompt=none parameter (standard OIDC silent authentication)
-    const url = new URL(req.url || '', 'http://localhost')
-    const prompt = url.searchParams.get('prompt')
-    if (prompt === 'none') {
-      return true
-    }
-
-    // Check if request comes from iframe (silent-check-sso.html)
-    const referer = req.headers.referer || req.headers.referrer
-    if (referer && referer.includes('silent-check-sso.html')) {
-      return true
-    }
-
-    // Check User-Agent for iframe indicators (some browsers)
-    const userAgent = req.headers['user-agent'] || ''
-    if (userAgent.includes('iframe') || userAgent.includes('silent')) {
-      return true
-    }
-
-    return false
   }
 
   private redirectToLogin(res: Response, originalUrl: string): void {

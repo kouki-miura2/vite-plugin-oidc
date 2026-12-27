@@ -34,7 +34,14 @@ export class UserInfoHandler {
     this.tokenService = tokenService
   }
 
-  async handleUserInfo(req: Request, res: Response): Promise<void> {
+  /**
+   * @param format Shapes the full profile instead of filtering it by scope
+   */
+  async handleUserInfo(
+    req: Request,
+    res: Response,
+    format?: (profile: UserProfile) => unknown,
+  ): Promise<void> {
     const requestId = this.generateRequestId()
 
     try {
@@ -131,10 +138,9 @@ export class UserInfoHandler {
       }
 
       // Filter user info based on token scope
-      const filteredUserInfo = this.filterUserInfoByScope(
-        userInfo,
-        validation.scope,
-      )
+      const body = format
+        ? format(userInfo)
+        : this.filterUserInfoByScope(userInfo, validation.scope)
 
       // Log successful userinfo response
       logger.logUserInfoSuccess({
@@ -148,7 +154,7 @@ export class UserInfoHandler {
       res.setHeader('Content-Type', 'application/json')
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('Pragma', 'no-cache')
-      res.end(JSON.stringify(filteredUserInfo))
+      res.end(JSON.stringify(body))
     } catch (error) {
       const oidcError = ValidationUtil.createErrorResponse(
         'server_error',

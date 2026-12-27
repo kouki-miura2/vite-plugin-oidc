@@ -78,7 +78,7 @@ describe('Authorization Flow Integration Tests', () => {
 
     // Initialize store and handlers
     store = new InMemoryStore(1000) // Short cleanup interval for tests
-    authHandler = new AuthorizationHandler(store, config, users, clients)
+    authHandler = new AuthorizationHandler(store, config, clients)
     loginHandler = new LoginUIHandler(store, { ...config, clients }, users)
 
     // Set up mock response
@@ -463,9 +463,9 @@ describe('Authorization Flow Integration Tests', () => {
       )
     })
 
-    it('should handle invalid scope', async () => {
+    it('should report an invalid scope to the client', async () => {
       const authRequest: Request = {
-        url: '/oidc/authorize?client_id=test_client&redirect_uri=http://localhost:3000/callback&response_type=code&code_challenge=test_challenge&code_challenge_method=S256&scope=openid invalid_scope',
+        url: '/oidc/authorize?client_id=test_client&redirect_uri=http://localhost:3000/callback&response_type=code&code_challenge=test_challenge&code_challenge_method=S256&scope=openid openid',
         method: 'GET',
         headers: {},
         query: {},

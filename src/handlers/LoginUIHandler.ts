@@ -219,8 +219,6 @@ export class LoginUIHandler {
     error?: string,
     returnTo?: string,
   ): string {
-    const basePath = this.config.basePath || '/oidc'
-
     // Debug mode - log when login page is generated
     if (this.config.development?.enableLogging) {
       console.log('[LoginUI] Generating login page', {
@@ -239,13 +237,12 @@ export class LoginUIHandler {
     const userCards =
       users.length > 0
         ? users.map((user) => this.renderUserCard(user)).join('\n')
-        : '<p class="empty">No users configured. Add <code>users</code> to the plugin options.</p>'
+        : '<p>No users configured. Add <code>users</code> to the plugin options.</p>'
 
     // Replace template variables (using global replace)
     return loginHTML
       .replace(/\{\{errorMessage\}\}/g, errorMessage)
       .replace(/\{\{userCards\}\}/g, () => userCards)
-      .replace(/\{\{basePath\}\}/g, basePath)
       .replace(/\{\{returnTo\}\}/g, this.escapeHtml(returnTo || ''))
   }
 
@@ -262,7 +259,7 @@ export class LoginUIHandler {
       .filter(([, value]) => value !== undefined && value !== null)
       .map(([key, value]) => {
         const text = typeof value === 'string' ? value : JSON.stringify(value)
-        return `<span class="claim"><span class="key">${this.escapeHtml(key)}</span><span class="value">${this.escapeHtml(text)}</span></span>`
+        return `<span class="key">${this.escapeHtml(key)}</span><span class="value">${this.escapeHtml(text)}</span>`
       })
       .join('')
 

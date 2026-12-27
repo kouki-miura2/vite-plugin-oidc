@@ -147,5 +147,14 @@ const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
 
 export default oidcPlugin
 
+/**
+ * Creates the plugin with the endpoints of a Keycloak realm, for keycloak-js
+ */
+export const keycloak = ({
+  realm,
+  ...config
+}: { realm: string } & Omit<OIDCPluginConfig, 'basePath'>): Plugin =>
+  oidcPlugin({ ...config, basePath: `/realms/${encodeURIComponent(realm)}` })
+
 // Export types for consumers
 export type { OIDCPluginConfig } from './types/index.js'

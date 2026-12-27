@@ -67,10 +67,6 @@
         font-size: 13px;
       }
 
-      .claim {
-        display: contents;
-      }
-
       .key {
         color: #666;
       }
@@ -81,16 +77,6 @@
 
       .error {
         color: #dc3545;
-        background-color: #f8d7da;
-        padding: 10px;
-        border-radius: 4px;
-        margin-bottom: 20px;
-      }
-
-      .empty {
-        grid-column: 1 / -1;
-        text-align: center;
-        color: #666;
       }
     </style>
   </head>
@@ -98,7 +84,7 @@
   <body>
     {{errorMessage}}
 
-    <form method="POST" action="{{basePath}}/login" class="users">
+    <form method="POST" class="users">
       <input type="hidden" name="return_to" value="{{returnTo}}" />
       {{userCards}}
     </form>

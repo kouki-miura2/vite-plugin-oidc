@@ -68,6 +68,15 @@ npm i -D vite-plugin-oidc
 
 ## Quick Start
 
+Pick the entry point for your app:
+
+| Your app uses                                    | Use                        |
+| ------------------------------------------------ | -------------------------- |
+| A standard OIDC client, such as `oidc-client-ts` | [`oidc()`](#standard-oidc) |
+| `keycloak-js`, and connects to a Keycloak realm  | [`keycloak()`](#keycloak)  |
+
+### Standard OIDC
+
 ```typescript
 // vite.config.ts
 import { defineConfig } from 'vite-plus' // or 'vite' for plain Vite
@@ -88,7 +97,6 @@ const userManager = new UserManager({
   authority: 'http://localhost:5173/oidc', // origin + basePath
   client_id: 'my-app',
   redirect_uri: 'http://localhost:5173/',
-  scope: 'openid profile email',
 })
 
 if (location.search.includes('code=')) {
@@ -103,6 +111,49 @@ if (user) {
   await userManager.signinRedirect() // Shows the built-in login page
 }
 ```
+
+### Keycloak
+
+An app that signs in with `keycloak-js` keeps its code. Register the realm in the plugin:
+
+```typescript
+// vite.config.ts
+import { defineConfig } from 'vite-plus' // or 'vite' for plain Vite
+import { keycloak } from 'vite-plugin-oidc'
+
+export default defineConfig({
+  plugins: [
+    keycloak({
+      realm: 'myrealm',
+      clients: [
+        { client_id: 'my-app', redirect_uris: ['http://localhost:5173/*'] },
+      ],
+      users: [
+        {
+          profile: {
+            sub: 'alice',
+            username: 'alice',
+            email: 'alice@example.com',
+            realm_access: { roles: ['admin'] }, // For hasRealmRole('admin')
+          },
+        },
+      ],
+    }),
+  ],
+})
+```
+
+Then point `url` at the Vite dev server:
+
+```typescript
+const keycloak = new Keycloak({
+  url: 'http://localhost:5173', // was: the URL of your Keycloak server
+  realm: 'myrealm',
+  clientId: 'my-app',
+})
+```
+
+See [Keycloak Support](#keycloak-support) for what is covered.
 
 ## Architecture
 
@@ -195,6 +246,7 @@ clients: [
 - `client_id`: Must match the client ID used in your application
 - `redirect_uris`: **Pre-registered allowed redirect URIs** for security
 - The `redirect_uri` parameter sent by your client **must match** one of these pre-registered URIs
+- As in Keycloak, a trailing `/*` matches any path: `http://localhost:5173/*`
 
 **PKCE Support**:
 
@@ -246,14 +298,18 @@ This plugin implements the **standard OIDC protocol** with the following feature
 - `openid` (required)
 - `profile` (name, given_name, family_name, picture, locale)
 - `email` (email, email_verified)
+- Any other scope is accepted and adds no claims
+
+Custom claims in a user's `profile` are always included in the access token, ID token and UserInfo response.
 
 ### **Grant Types**
 
 - `authorization_code` (with mandatory PKCE)
+- `refresh_token` (every token response includes a refresh token, valid for 24 hours)
 
 ### **Response Types**
 
-- `code` (Authorization Code Flow)
+- `code` (Authorization Code Flow), returned in the query or the fragment (`response_mode`)
 
 ### **Token Endpoint Authentication**
 
@@ -263,87 +319,34 @@ This plugin implements the **standard OIDC protocol** with the following feature
 
 - `S256` (SHA256, recommended and only supported method)
 
-## Keycloak Compatibility (Optional)
+### **Not Supported**
 
-While this plugin primarily implements the **standard OIDC protocol**, it also includes optional Keycloak-compatible endpoint paths for developers who want to test applications designed for Keycloak.
+- Implicit and Hybrid Flow
+- Session monitoring in an iframe (`monitorSession` in `oidc-client-ts`)
+- Token revocation and DPoP
+- `POST` requests to the authorization, UserInfo and logout endpoints
 
-### Using Keycloak-Compatible Mode
+## Keycloak Support
 
-To enable Keycloak-compatible endpoints, simply include `/realms/{realm-name}` in your `basePath`:
+`keycloak({ realm, ...options })` takes the same options as `oidc()`, except that `realm` replaces `basePath`. It serves the endpoints under `/realms/{realm}`, where `keycloak-js` expects them.
 
-```typescript
-// vite.config.ts
-export default defineConfig({
-  plugins: [
-    oidc({
-      basePath: '/realms/myrealm', // Keycloak-style path
-      clients: [
-        {
-          client_id: 'my-app',
-          redirect_uris: ['http://localhost:5173/callback'],
-        },
-      ],
-      users: [
-        {
-          profile: {
-            sub: 'user1',
-            name: 'Test User',
-            email: 'test@example.com',
-            username: 'testuser', // Keycloak includes username in profile
-          },
-        },
-      ],
-    }),
-  ],
-})
-```
+| `keycloak-js`                                   | Supported                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------- |
+| `init()` with `login-required` or `check-sso`   | ✅                                                                  |
+| `login()`, `logout()`, `updateToken()`          | ✅                                                                  |
+| `hasRealmRole()`, `hasResourceRole()`           | ✅ Set `realm_access` and `resource_access` in the user's `profile` |
+| `loadUserInfo()`, `loadUserProfile()`           | ✅                                                                  |
+| `register()`, `accountManagement()`, `idpHint`  | ❌                                                                  |
+| Authorization Services (`keycloak-authz`), DPoP | ❌                                                                  |
+| Detecting a logout in another tab               | ❌                                                                  |
 
-### Keycloak-Compatible Endpoints
+Good to know:
 
-When using a basePath containing `/realms/`, the plugin automatically uses Keycloak-style endpoint paths:
-
-| Standard OIDC | Keycloak-Compatible                 |
-| ------------- | ----------------------------------- |
-| `/authorize`  | `/protocol/openid-connect/auth`     |
-| `/token`      | `/protocol/openid-connect/token`    |
-| `/userinfo`   | `/protocol/openid-connect/userinfo` |
-| `/logout`     | `/protocol/openid-connect/logout`   |
-
-**Additional Keycloak-js Support Endpoints:**
-
-These endpoints are used by the `keycloak-js` client library for browser compatibility checks and session management:
-
-| Endpoint                      | Path                                                | Description                     |
-| ----------------------------- | --------------------------------------------------- | ------------------------------- |
-| **3P Cookies Check (Step 1)** | `/protocol/openid-connect/3p-cookies/step1.html`    | Third-party cookie detection    |
-| **3P Cookies Check (Step 2)** | `/protocol/openid-connect/3p-cookies/step2.html`    | Third-party cookie verification |
-| **Login Status Iframe**       | `/protocol/openid-connect/login-status-iframe.html` | Session status checking iframe  |
-
-**Example URLs** (with `basePath: '/realms/myrealm'`):
-
-```
-http://localhost:5173/realms/myrealm/.well-known/openid-configuration
-http://localhost:5173/realms/myrealm/protocol/openid-connect/auth
-http://localhost:5173/realms/myrealm/protocol/openid-connect/token
-http://localhost:5173/realms/myrealm/protocol/openid-connect/userinfo
-http://localhost:5173/realms/myrealm/protocol/openid-connect/3p-cookies/step1.html
-http://localhost:5173/realms/myrealm/protocol/openid-connect/login-status-iframe.html
-```
-
-### Using keycloak-js Client Library
-
-The plugin works with the official `keycloak-js` library.
-
-```bash
-vp add keycloak-js
-```
-
-### Important Notes
-
-- **Keycloak compatibility is optional** - the plugin works with any standard OIDC client library
-- **Standard OIDC is the primary focus** - use regular paths (e.g., `basePath: '/oidc'`) for standard OIDC compliance
-- The Keycloak-compatible mode is provided as a convenience for testing applications originally designed for Keycloak
-- All core OIDC features work identically in both modes
+- **Backend APIs**: an API that validates tokens issued by your real Keycloak rejects the tokens of this plugin. Mock the API as well, or make it trust the plugin's issuer.
+- **`check-sso`** redirects the whole page once to check for a session, as `keycloak-js` does in browsers that block third-party cookies. To check in an iframe instead, set both `silentCheckSsoRedirectUri` and `silentCheckSsoFallback: false`.
+- **Restarting the dev server** ends the sign-in session.
+- **Older Keycloak URLs** that include `/auth`: use `oidc({ basePath: '/auth/realms/myrealm', ...options })`.
+- **`keycloak-js` with `oidcProvider`**: use `oidc()`, and pass `checkLoginIframe: false` to `init()`.
 
 ## Complete Configuration Example
 

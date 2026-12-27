@@ -95,7 +95,7 @@ export class DiscoveryHandler {
       // Additional optional fields for better compatibility
       subject_types_supported: ['public'],
       id_token_signing_alg_values_supported: [this.getSigningAlgorithm()],
-      response_modes_supported: ['query'],
+      response_modes_supported: ['query', 'fragment'],
 
       // Additional endpoints that might be useful
       end_session_endpoint: `${baseUrl}${logoutEndpoint}`,

@@ -74,6 +74,7 @@ export class JWTUtil {
     userId: string
     expiresIn: number
     scope?: string
+    userClaims?: Record<string, unknown>
   }): string {
     return this.generateToken({
       issuer: options.issuer,
@@ -81,6 +82,7 @@ export class JWTUtil {
       subject: options.userId,
       expiresIn: options.expiresIn,
       additionalClaims: {
+        ...options.userClaims,
         client_id: options.clientId,
         scope: options.scope || 'openid',
       },
