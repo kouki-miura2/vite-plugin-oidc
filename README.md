@@ -19,10 +19,11 @@ npm i -D vite-plugin-oidc   # with Vite+: vp add -D vite-plugin-oidc
 
 Pick the entry point for your app:
 
-| Your app uses                                    | Use                        |
-| ------------------------------------------------ | -------------------------- |
-| A standard OIDC client, such as `oidc-client-ts` | [`oidc()`](#standard-oidc) |
-| `keycloak-js`, and connects to a Keycloak realm  | [`keycloak()`](#keycloak)  |
+| Your app uses                                    | Use                          |
+| ------------------------------------------------ | ---------------------------- |
+| A standard OIDC client, such as `oidc-client-ts` | [`oidc()`](#standard-oidc)   |
+| `keycloak-js`, and connects to a Keycloak realm  | [`keycloak()`](#keycloak)    |
+| MSAL.js, and connects to Microsoft Entra ID      | [`oidc()`](#msaljs-entra-id) |
 
 ### Standard OIDC
 
@@ -95,6 +96,54 @@ keycloak({
 ```
 
 See [Keycloak Support](#keycloak-support) for roles and what is covered.
+
+### MSAL.js (Entra ID)
+
+MSAL.js accepts only an HTTPS authority, so serve your app over HTTPS, for example with [@vitejs/plugin-basic-ssl](https://github.com/vitejs/vite-plugin-basic-ssl):
+
+```typescript
+// vite.config.ts
+import { defineConfig } from 'vite-plus' // or 'vite'
+import basicSsl from '@vitejs/plugin-basic-ssl'
+import oidc from 'vite-plugin-oidc'
+
+export default defineConfig({
+  plugins: [
+    basicSsl(),
+    oidc({
+      users: [
+        {
+          profile: {
+            sub: 'johndoe',
+            name: 'John Doe',
+            preferred_username: 'johndoe@example.com', // account.username
+            roles: ['Admin'], // Add the Entra ID claims your app reads, such as oid and tid
+          },
+        },
+      ],
+      clients: [
+        { client_id: 'my-app', redirect_uris: ['https://localhost:5173/'] },
+      ],
+    }),
+  ],
+})
+```
+
+Then change the configuration of `@azure/msal-browser` in your app:
+
+```typescript
+const msalInstance = new PublicClientApplication({
+  auth: {
+    clientId: 'my-app',
+    authority: 'https://localhost:5173/oidc', // was: https://login.microsoftonline.com/{tenant}
+    knownAuthorities: ['localhost:5173'],
+    redirectUri: 'https://localhost:5173/',
+  },
+  system: { protocolMode: 'OIDC' }, // in `auth` before MSAL.js v5
+})
+```
+
+Tested with `loginRedirect()`, `acquireTokenSilent()` and `logoutRedirect()` of MSAL.js v5. API scopes such as `api://my-api/read` are not added to the access token, and Microsoft Graph is not mocked.
 
 ## Configuration
 
