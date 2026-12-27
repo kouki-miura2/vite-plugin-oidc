@@ -164,7 +164,6 @@ export class UserInfoHandler {
       logger.error(
         'UserInfo handler error',
         {
-          endpoint: '/userinfo',
           requestId,
           errorMessage:
             error instanceof Error ? error.message : 'Unknown error',

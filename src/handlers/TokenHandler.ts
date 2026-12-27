@@ -139,7 +139,6 @@ export class TokenHandler {
       logger.error(
         'Token handler error',
         {
-          endpoint: '/token',
           requestId,
           errorMessage:
             error instanceof Error ? error.message : 'Unknown error',

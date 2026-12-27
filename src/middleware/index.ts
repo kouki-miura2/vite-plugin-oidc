@@ -16,7 +16,7 @@ import {
 } from '../handlers/index.js'
 import { KEYCLOAK_ENDPOINTS } from '../constants.js'
 import { TokenService } from '../services/TokenService.js'
-import { Logger, LogLevel } from '../utils/Logger.js'
+import { currentEndpoint, Logger, LogLevel } from '../utils/Logger.js'
 
 type Handler = (req: Request, res: Response) => Promise<void>
 
@@ -138,13 +138,13 @@ export const createOIDCMiddleware = (config: Required<OIDCPluginConfig>) => {
     }
 
     try {
-      await handler(req, res)
+      await currentEndpoint.run(config.basePath + path, () => handler(req, res))
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : String(error)
       logger.error(
         'Middleware error:',
-        { endpoint: path, method, errorMessage },
+        { endpoint: config.basePath + path, method, errorMessage },
         error instanceof Error ? error : new Error(errorMessage),
       )
 

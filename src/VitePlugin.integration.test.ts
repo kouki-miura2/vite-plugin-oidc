@@ -166,27 +166,9 @@ describe('Vite Plugin OIDC Integration Tests', () => {
       plugin.configureServer!(mockServer as never)
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('OIDC endpoints registered:'),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
         expect.stringContaining(
-          'Discovery: /oidc/.well-known/openid-configuration',
+          'Ready at /oidc (discovery: /oidc/.well-known/openid-configuration)',
         ),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Authorization: /oidc/authorize'),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Token: /oidc/token'),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('UserInfo: /oidc/userinfo'),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('JWKS: /oidc/jwks'),
-      )
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Login UI: /oidc/login'),
       )
     })
 
@@ -200,7 +182,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
       plugin.configureServer!(mockServer as never)
 
       expect(consoleSpy).not.toHaveBeenCalledWith(
-        expect.stringContaining('OIDC endpoints registered:'),
+        expect.stringContaining('Ready at'),
       )
     })
 
@@ -773,7 +755,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
       )
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Initializing OIDC endpoints at /custom-oidc'),
+        expect.stringContaining('Ready at /custom-oidc'),
       )
     })
 
@@ -795,7 +777,7 @@ describe('Vite Plugin OIDC Integration Tests', () => {
 
       // Should not log since enableLogging is false
       expect(consoleSpy).not.toHaveBeenCalledWith(
-        expect.stringContaining('OIDC endpoints registered:'),
+        expect.stringContaining('Ready at'),
       )
     })
   })

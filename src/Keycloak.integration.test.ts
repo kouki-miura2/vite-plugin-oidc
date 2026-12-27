@@ -6,7 +6,7 @@ import { createServer as createHttpServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import jwt from 'jsonwebtoken'
 import { createServer, type ViteDevServer } from 'vite-plus'
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import oidc, { keycloak } from './index.js'
 import { PKCETestHelper } from './test-helpers/PKCETestHelper.js'
 
@@ -162,6 +162,20 @@ describe('keycloak()', () => {
       { redirect: 'manual' },
     )
     expect(fragmentOf(res).get('error')).toBe('login_required')
+  })
+
+  it('should log the requested path', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const realm = `${await start(keycloak({ realm: 'r', clients: options.clients }))}/realms/r`
+    await fetch(`${realm}/protocol/openid-connect/auth?${authorizeQuery()}`)
+    const output = info.mock.calls.flat().join('\n')
+    info.mockRestore()
+    log.mockRestore()
+
+    expect(output).toContain(
+      '"endpoint": "/realms/r/protocol/openid-connect/auth"',
+    )
   })
 
   it('should answer the third-party cookie check', async () => {

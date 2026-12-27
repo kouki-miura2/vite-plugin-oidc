@@ -63,36 +63,17 @@ if (user) {
 
 ### Keycloak
 
-An app that signs in with `keycloak-js` keeps its code. Register the realm in the plugin:
-
 ```typescript
 // vite.config.ts
 import { defineConfig } from 'vite-plus' // or 'vite'
 import { keycloak } from 'vite-plugin-oidc'
 
 export default defineConfig({
-  plugins: [
-    keycloak({
-      realm: 'myrealm',
-      clients: [
-        { client_id: 'my-app', redirect_uris: ['http://localhost:5173/*'] },
-      ],
-      users: [
-        {
-          profile: {
-            sub: 'alice',
-            username: 'alice',
-            email: 'alice@example.com',
-            realm_access: { roles: ['admin'] }, // For hasRealmRole('admin')
-          },
-        },
-      ],
-    }),
-  ],
+  plugins: [keycloak({ realm: 'myrealm' })], // User "johndoe" and client "my-app" are ready to use
 })
 ```
 
-Then point `url` at the Vite dev server:
+Then change only `url` in your app that uses `keycloak-js`:
 
 ```typescript
 const keycloak = new Keycloak({
@@ -102,7 +83,18 @@ const keycloak = new Keycloak({
 })
 ```
 
-See [Keycloak Support](#keycloak-support) for what is covered.
+`keycloak-js` returns to the current page after sign-in, but the default client allows only `http://localhost:5173/`. To sign in from other pages, register your client with a wildcard:
+
+```typescript
+keycloak({
+  realm: 'myrealm',
+  clients: [
+    { client_id: 'my-app', redirect_uris: ['http://localhost:5173/*'] },
+  ],
+})
+```
+
+See [Keycloak Support](#keycloak-support) for roles and what is covered.
 
 ## Configuration
 
@@ -192,15 +184,30 @@ Paths are relative to `basePath`, for example `http://localhost:5173/oidc/author
 
 `keycloak({ realm, ...options })` takes the same options as `oidc()`, except that `realm` replaces `basePath`. It serves the endpoints under `/realms/{realm}`, where `keycloak-js` expects them.
 
-| `keycloak-js`                                   | Supported                                                           |
-| ----------------------------------------------- | ------------------------------------------------------------------- |
-| `init()` with `login-required` or `check-sso`   | ✅                                                                  |
-| `login()`, `logout()`, `updateToken()`          | ✅                                                                  |
-| `hasRealmRole()`, `hasResourceRole()`           | ✅ Set `realm_access` and `resource_access` in the user's `profile` |
-| `loadUserInfo()`, `loadUserProfile()`           | ✅                                                                  |
-| `register()`, `accountManagement()`, `idpHint`  | ❌                                                                  |
-| Authorization Services (`keycloak-authz`), DPoP | ❌                                                                  |
-| Detecting a logout in another tab               | ❌                                                                  |
+| `keycloak-js`                                   | Supported                |
+| ----------------------------------------------- | ------------------------ |
+| `init()` with `login-required` or `check-sso`   | ✅                       |
+| `login()`, `logout()`, `updateToken()`          | ✅                       |
+| `hasRealmRole()`, `hasResourceRole()`           | ✅ See the example below |
+| `loadUserInfo()`, `loadUserProfile()`           | ✅                       |
+| `register()`, `accountManagement()`, `idpHint`  | ❌                       |
+| Authorization Services (`keycloak-authz`), DPoP | ❌                       |
+| Detecting a logout in another tab               | ❌                       |
+
+To test roles, add them to a user:
+
+```typescript
+users: [
+  {
+    profile: {
+      sub: 'johndoe',
+      username: 'johndoe',
+      realm_access: { roles: ['admin'] }, // hasRealmRole('admin')
+      resource_access: { 'my-app': { roles: ['editor'] } }, // hasResourceRole('editor')
+    },
+  },
+]
+```
 
 Good to know:
 

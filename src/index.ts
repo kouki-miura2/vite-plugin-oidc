@@ -95,12 +95,6 @@ const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
         )
       }
 
-      if (config.development?.enableLogging) {
-        console.log(
-          `[vite-plugin-oidc] Initializing OIDC endpoints at ${config.basePath}`,
-        )
-      }
-
       // Create and register OIDC middleware
       middleware = createOIDCMiddleware(config) as typeof middleware
       server.middlewares.use(config.basePath, middleware)
@@ -110,14 +104,9 @@ const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
       // Let Vite handle the lifecycle through buildEnd hook instead
 
       if (config.development?.enableLogging) {
-        console.log(`[vite-plugin-oidc] OIDC endpoints registered:`)
-        const prefix = config.issuer || config.basePath
-        console.log(`  - Discovery: ${prefix}/.well-known/openid-configuration`)
-        console.log(`  - Authorization: ${prefix}/authorize`)
-        console.log(`  - Token: ${prefix}/token`)
-        console.log(`  - UserInfo: ${prefix}/userinfo`)
-        console.log(`  - JWKS: ${prefix}/jwks`)
-        console.log(`  - Login UI: ${prefix}/login`)
+        console.log(
+          `[vite-plugin-oidc] Ready at ${config.basePath} (discovery: ${config.basePath}/.well-known/openid-configuration)`,
+        )
       }
     },
     buildEnd() {

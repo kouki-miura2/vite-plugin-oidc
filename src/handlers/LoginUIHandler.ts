@@ -45,16 +45,6 @@ export class LoginUIHandler {
       const returnTo = url.searchParams.get('return_to') || ''
       const error = url.searchParams.get('error') || undefined
 
-      // Debug logging
-      if (this.config.development?.enableLogging) {
-        console.log('[LoginUI] Page request', {
-          url: req.url,
-          returnTo,
-          error,
-          userAgent: req.headers['user-agent'],
-        })
-      }
-
       // Generate login HTML
       const loginHtml = this.generateLoginHTML(this.users, error, returnTo)
 
@@ -221,15 +211,6 @@ export class LoginUIHandler {
     error?: string,
     returnTo?: string,
   ): string {
-    // Debug mode - log when login page is generated
-    if (this.config.development?.enableLogging) {
-      console.log('[LoginUI] Generating login page', {
-        error,
-        returnTo,
-        userCount: users.length,
-      })
-    }
-
     const errorMessage = error
       ? `<div class="error">
         ${this.escapeHtml(error)}

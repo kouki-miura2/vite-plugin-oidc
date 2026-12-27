@@ -143,7 +143,6 @@ export class AuthorizationHandler {
         } else {
           // For normal requests, redirect to login page
           logger.debug('User not authenticated, redirecting to login', {
-            endpoint: '/authorize',
             clientId: params.client_id,
             requestId,
           })
@@ -159,7 +158,6 @@ export class AuthorizationHandler {
       logger.error(
         'Authorization handler error',
         {
-          endpoint: '/authorize',
           requestId,
           errorMessage:
             error instanceof Error ? error.message : 'Unknown error',
