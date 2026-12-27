@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vite-plus/test'
+import { describe, it, expect, vi } from 'vite-plus/test'
 import { LoginUIHandler } from './LoginUIHandler.js'
 import { InMemoryStore } from '../storage/index.js'
+import { PKCETestHelper } from '../test-helpers/PKCETestHelper.js'
 import type { UserAccount } from '../types/index.js'
 
 const createHandler = (users: UserAccount[]) =>
@@ -67,5 +68,43 @@ describe('LoginUIHandler user cards', () => {
     const html = createHandler([]).generateLoginHTML([])
 
     expect(html).toContain('No users configured')
+  })
+})
+
+describe('LoginUIHandler sign-in', () => {
+  it('should apply the configured authorization code lifetime', async () => {
+    const store = new InMemoryStore()
+    const storeCode = vi.spyOn(store, 'storeAuthorizationCode')
+    const redirectUri = 'http://localhost:5173/'
+    const handler = new LoginUIHandler(
+      store,
+      {
+        clients: [{ client_id: 'my-app', redirect_uris: [redirectUri] }],
+        tokenExpiration: { authorizationCode: 5 },
+      },
+      [{ profile: { sub: 'alice' } }],
+    )
+    const query = new URLSearchParams({
+      client_id: 'my-app',
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      code_challenge: PKCETestHelper.getFixedValidPKCEPair().codeChallenge,
+      code_challenge_method: 'S256',
+    })
+
+    await handler.handleLoginSubmit(
+      {
+        method: 'POST',
+        url: '/login',
+        headers: {},
+        body: { sub: 'alice', return_to: `/authorize?${query}` },
+      },
+      { statusCode: 200, setHeader: vi.fn(), end: vi.fn() },
+    )
+    store.stopCleanup()
+
+    const lifetime = storeCode.mock.calls[0][0].expiresAt - Date.now()
+    expect(lifetime).toBeGreaterThan(0)
+    expect(lifetime).toBeLessThanOrEqual(5000)
   })
 })

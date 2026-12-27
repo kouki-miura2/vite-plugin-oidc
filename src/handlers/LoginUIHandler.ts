@@ -146,7 +146,9 @@ export class LoginUIHandler {
         ) {
           // Generate authorization code
           const authCode = this.generateAuthorizationCode()
-          const codeExpiration = Date.now() + 10 * 60 * 1000 // 10 minutes
+          const codeExpiration =
+            Date.now() +
+            (this.config.tokenExpiration?.authorizationCode || 600) * 1000
 
           // Store authorization code
           this.store.storeAuthorizationCode({

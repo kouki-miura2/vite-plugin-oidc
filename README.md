@@ -1,69 +1,18 @@
 # vite-plugin-oidc
 
-A Vite plugin that provides a complete OIDC (OpenID Connect) server for local development, supporting Authorization Code Flow with PKCE.
+A Vite plugin that mocks an OpenID Connect (OIDC) server inside the Vite dev server, so you can develop a frontend with sign-in without setting up Keycloak or another identity provider.
 
-## Features
+- 🚀 **Zero configuration**: add the plugin and sign in
+- 👥 **One-click sign-in**: pick a test user from a list, with no password to type
+- 🔑 **Keycloak support**: switch an app that uses `keycloak-js` by changing only its server URL
+- 📝 **Standard protocol**: Authorization Code Flow with PKCE, refresh tokens, Discovery, JWKS and UserInfo
 
-- 🔐 **Complete OIDC Implementation**: Full Authorization Code Flow + PKCE support
-- 🚀 **Seamless Vite Integration**: Runs inside the Vite dev server — works with zero configuration
-- 👥 **Multi-User Testing**: Configure multiple test users and sign in as any of them with one click — no password to type
-- 🔧 **Flexible Configuration**: Customizable endpoints, JWT settings, and token expiration
-- 📝 **Standard Compliance**: OIDC Discovery, JWKS, and UserInfo endpoints
-- 🔒 **Security-First**: Mandatory PKCE, redirect URI validation, and proper token management
-- ⚡ **Lightweight**: In-memory storage with automatic cleanup
-
-## Why vite-plugin-oidc?
-
-### Without vite-plugin-oidc
-
-You need to set up and maintain an OIDC server (like Keycloak, etc.) just for frontend development:
-
-```mermaid
-graph LR
-    A[Frontend Developer] --> B[Need OIDC for Development]
-    B --> C[Setup OIDC Server<br/>Keycloak/etc.]
-    C --> D[Configure Realm/Client]
-    D --> E[Manage Server]
-    E --> F[Start Development]
-
-    style C fill:#cc3333
-    style D fill:#cc3333
-    style E fill:#cc3333
-```
-
-### With vite-plugin-oidc
-
-Just install the plugin and start developing immediately:
-
-```mermaid
-graph LR
-    A[Frontend Developer] --> B[Need OIDC for Development]
-    B --> C[Install vite-plugin-oidc]
-    C --> D[Configure in vite.config.ts]
-    D --> E[Start Development]
-
-    style C fill:#119922
-    style D fill:#119922
-```
-
-**Benefits:**
-
-- ⏱️ **Instant Setup**: No external OIDC server required
-- 🎯 **Focused Development**: Concentrate on your frontend code, not infrastructure
-- 🔄 **Easy Testing**: Quickly test with multiple users and scenarios
+> ⚠️ **For development only.** Users sign in without a password, and the default signing key is public. Never use this plugin to protect a real application.
 
 ## Installation
 
-With [Vite+](https://viteplus.dev/):
-
 ```bash
-vp add -D vite-plugin-oidc
-```
-
-With plain Vite:
-
-```bash
-npm i -D vite-plugin-oidc
+npm i -D vite-plugin-oidc   # with Vite+: vp add -D vite-plugin-oidc
 ```
 
 ## Quick Start
@@ -79,7 +28,7 @@ Pick the entry point for your app:
 
 ```typescript
 // vite.config.ts
-import { defineConfig } from 'vite-plus' // or 'vite' for plain Vite
+import { defineConfig } from 'vite-plus' // or 'vite'
 import oidc from 'vite-plugin-oidc'
 
 export default defineConfig({
@@ -87,7 +36,7 @@ export default defineConfig({
 })
 ```
 
-Then sign in from your app with any OIDC client library, for example [oidc-client-ts](https://github.com/authts/oidc-client-ts) (`vp add oidc-client-ts`). It uses Authorization Code Flow + PKCE by default:
+Then sign in from your app with any OIDC client library that uses PKCE, for example [oidc-client-ts](https://github.com/authts/oidc-client-ts):
 
 ```typescript
 // src/main.ts
@@ -118,7 +67,7 @@ An app that signs in with `keycloak-js` keeps its code. Register the realm in th
 
 ```typescript
 // vite.config.ts
-import { defineConfig } from 'vite-plus' // or 'vite' for plain Vite
+import { defineConfig } from 'vite-plus' // or 'vite'
 import { keycloak } from 'vite-plugin-oidc'
 
 export default defineConfig({
@@ -155,52 +104,29 @@ const keycloak = new Keycloak({
 
 See [Keycloak Support](#keycloak-support) for what is covered.
 
-## Architecture
+## Configuration
 
-```
-src/
-├── assets/
-│   └── templates/   # HTML templates for login UI
-├── handlers/        # OIDC endpoint handlers
-├── middleware/      # Vite middleware that routes requests to handlers
-├── services/        # Token issuing logic
-├── storage/         # In-memory data storage
-├── test-helpers/    # Shared test configuration and PKCE helpers
-├── types/           # TypeScript definitions
-└── utils/           # JWT, PKCE, logging, request and validation utilities
-```
+### Options
 
-## Configuration Options
+| Option                              | Default                                                                | Description                                                                    |
+| ----------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `basePath`                          | `'/oidc'`                                                              | Base path of the endpoints. `keycloak()` takes `realm` instead                 |
+| `issuer`                            | Request origin + `basePath`                                            | Issuer URL. By default it follows the protocol, host and port the browser used |
+| `users`                             | `[{ profile: { sub: 'johndoe' } }]`                                    | [Test users](#users)                                                           |
+| `clients`                           | `[{ client_id: 'my-app', redirect_uris: ['http://localhost:5173/'] }]` | [Registered clients](#clients)                                                 |
+| `jwt.algorithm`                     | `'HS256'`                                                              | `'HS256'` or `'RS256'`                                                         |
+| `jwt.secret`                        | `'dev-secret-key-change-in-production'`                                | Signing secret for HS256                                                       |
+| `jwt.privateKey`, `jwt.publicKey`   | -                                                                      | PEM keys, required for RS256                                                   |
+| `tokenExpiration.authorizationCode` | `600`                                                                  | Lifetime in seconds                                                            |
+| `tokenExpiration.accessToken`       | `3600`                                                                 | Lifetime in seconds                                                            |
+| `tokenExpiration.idToken`           | `3600`                                                                 | Lifetime in seconds                                                            |
+| `development.enableLogging`         | `true`                                                                 | Log requests to the console                                                    |
 
-### Default Values
+Setting `users`, `clients`, `jwt` or `development` replaces its default as a whole. For example, `jwt` always needs `secret` or the RS256 keys, and `development: {}` turns logging off.
 
-These options work without being set. When omitted, the plugin uses the following defaults:
+### Users
 
-| Option                              | Default                                                                | Description                                                        |
-| :---------------------------------- | :--------------------------------------------------------------------- | :----------------------------------------------------------------- |
-| `basePath`                          | `'/oidc'`                                                              | Base path for OIDC endpoints                                       |
-| `issuer`                            | Request origin + `basePath`                                            | OIDC issuer URL (e.g. `http://localhost:5173/oidc`)                |
-| `jwt.algorithm`                     | `'HS256'`                                                              | JWT signing algorithm                                              |
-| `jwt.secret`                        | `'dev-secret-key-change-in-production'`                                | HS256 signing secret                                               |
-| `tokenExpiration.authorizationCode` | `600`                                                                  | Authorization code lifetime in seconds (10 minutes)                |
-| `tokenExpiration.accessToken`       | `3600`                                                                 | Access token lifetime in seconds (1 hour)                          |
-| `tokenExpiration.idToken`           | `3600`                                                                 | ID token lifetime in seconds (1 hour)                              |
-| `development.enableLogging`         | `true`                                                                 | Enable detailed logging                                            |
-| `clients`                           | `[{ client_id: 'my-app', redirect_uris: ['http://localhost:5173/'] }]` | Registered clients. Setting `clients` replaces this default client |
-| `users`                             | `[{ profile: { sub: 'johndoe' } }]`                                    | Test users. Setting `users` replaces this default user             |
-
-Nested objects (`jwt`, `development`) replace the default object as a whole: set `jwt` only together with `secret` (HS256) or `privateKey`/`publicKey` (RS256), and setting `development: {}` turns logging off.
-
-### Basic Configuration
-
-| Option     | Type     | Default                     | Description                                                                                                             |
-| :--------- | :------- | :-------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
-| `basePath` | `string` | `'/oidc'`                   | Base path for OIDC endpoints                                                                                            |
-| `issuer`   | `string` | Request origin + `basePath` | OIDC issuer URL. By default it follows the host, port and protocol the browser used (e.g. `http://localhost:5173/oidc`) |
-
-### User Configuration
-
-Configure test users for authentication. The login page shows a card per user with every claim set in its `profile` (`name`, `email`, `picture`, custom claims such as `role`, ...); click or tap a card to sign in as that user and return to the `redirect_uri`. No username or password is needed. Each user is identified by `profile.sub`, so give every user a unique `sub`:
+The login page shows a card for each user with every claim in its `profile`. Users are identified by `sub`, so make it unique:
 
 ```typescript
 users: [
@@ -208,123 +134,59 @@ users: [
     profile: {
       sub: '1',
       name: 'Test User',
-      given_name: 'Test',
-      family_name: 'User',
       email: 'test@example.com',
       email_verified: true,
-      role: 'user', // Custom claims are supported
-      department: 'Engineering',
+      picture: 'https://example.com/avatar.png', // Shown on the card
+      role: 'admin', // Any custom claim
     },
   },
 ]
 ```
 
-### Client Configuration
-
-Configure OAuth2/OIDC clients that can authenticate:
+### Clients
 
 ```typescript
 clients: [
   {
-    client_id: 'my-spa-app',
+    client_id: 'my-app',
     redirect_uris: [
-      'http://localhost:5173/callback',
-      'http://localhost:3000/callback',
+      'http://localhost:5173/callback', // Exact match
+      'http://localhost:5173/app/*', // Any path under /app/
     ],
-  },
-  {
-    client_id: 'another-client',
-    redirect_uris: ['http://localhost:8080/auth/callback'],
   },
 ]
 ```
 
-#### Security Model
-
-**Client Registration**:
-
-- `client_id`: Must match the client ID used in your application
-- `redirect_uris`: **Pre-registered allowed redirect URIs** for security
-- The `redirect_uri` parameter sent by your client **must match** one of these pre-registered URIs
-- As in Keycloak, a trailing `/*` matches any path: `http://localhost:5173/*`
-
-**PKCE Support**:
-
-- PKCE is **always mandatory** (no client setting is needed to enable it) - all authorization requests must include:
-  - `code_challenge`: Base64url-encoded string (43-128 characters)
-  - `code_challenge_method`: Only `'S256'` is supported
-- Token exchange requires the corresponding `code_verifier`
-
-**Important Security Notes**:
-
-- `redirect_uri` validation prevents redirect attacks
-- PKCE prevents authorization code interception attacks
-- Both are essential for secure OAuth2/OIDC implementation
-
-### JWT Configuration
-
-```typescript
-jwt: {
-  algorithm: 'HS256', // or 'RS256'
-  secret: 'your-secret-key' // for HS256
-  // For RS256, use privateKey and publicKey instead
-}
-```
-
-### Token Expiration
-
-```typescript
-tokenExpiration: {
-  authorizationCode: 600, // 10 minutes (seconds)
-  accessToken: 3600,      // 1 hour (seconds)
-  idToken: 3600          // 1 hour (seconds)
-}
-```
-
-### Development Settings
-
-```typescript
-development: {
-  enableLogging: true,    // Enable detailed logging
-}
-```
+After logout, the plugin redirects only to an origin that appears in `redirect_uris`.
 
 ## Supported OIDC Features
 
-This plugin implements the **standard OIDC protocol** with the following features:
+| Feature               | Supported                                                                                     |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| Flow                  | Authorization Code (`response_type=code`) with PKCE. `code_challenge_method=S256` is required |
+| Response modes        | `query` (default), `fragment`                                                                 |
+| Silent sign-in        | `prompt=none`                                                                                 |
+| Grant types           | `authorization_code`, `refresh_token` (refresh tokens are valid for 24 hours)                 |
+| Client authentication | `none` (public clients)                                                                       |
+| Scopes                | `openid` (adds an ID token), `profile`, `email`. Other scopes are accepted and add no claims  |
 
-### **Scopes**
+Custom claims are included in the access token, the ID token and the UserInfo response, whatever the scope.
 
-- `openid` (required)
-- `profile` (name, given_name, family_name, picture, locale)
-- `email` (email, email_verified)
-- Any other scope is accepted and adds no claims
+**Not supported**: Implicit and Hybrid Flow, session monitoring in an iframe (`monitorSession` in `oidc-client-ts`), token revocation, DPoP, and `POST` requests to the authorization, UserInfo and logout endpoints.
 
-Custom claims in a user's `profile` are always included in the access token, ID token and UserInfo response.
+### Endpoints
 
-### **Grant Types**
+Paths are relative to `basePath`, for example `http://localhost:5173/oidc/authorize`. With `keycloak()`, Discovery announces the Keycloak paths.
 
-- `authorization_code` (with mandatory PKCE)
-- `refresh_token` (every token response includes a refresh token, valid for 24 hours)
-
-### **Response Types**
-
-- `code` (Authorization Code Flow), returned in the query or the fragment (`response_mode`)
-
-### **Token Endpoint Authentication**
-
-- `none` (public clients with PKCE)
-
-### **Code Challenge Methods**
-
-- `S256` (SHA256, recommended and only supported method)
-
-### **Not Supported**
-
-- Implicit and Hybrid Flow
-- Session monitoring in an iframe (`monitorSession` in `oidc-client-ts`)
-- Token revocation and DPoP
-- `POST` requests to the authorization, UserInfo and logout endpoints
+| Endpoint      | Path                                | Keycloak path                       |
+| ------------- | ----------------------------------- | ----------------------------------- |
+| Discovery     | `/.well-known/openid-configuration` | Same                                |
+| Authorization | `/authorize`                        | `/protocol/openid-connect/auth`     |
+| Token         | `/token`                            | `/protocol/openid-connect/token`    |
+| UserInfo      | `/userinfo`                         | `/protocol/openid-connect/userinfo` |
+| Logout        | `/logout`                           | `/protocol/openid-connect/logout`   |
+| JWKS          | `/jwks`                             | Same                                |
+| Login page    | `/login`                            | Same                                |
 
 ## Keycloak Support
 
@@ -342,171 +204,25 @@ Custom claims in a user's `profile` are always included in the access token, ID 
 
 Good to know:
 
-- **Backend APIs**: an API that validates tokens issued by your real Keycloak rejects the tokens of this plugin. Mock the API as well, or make it trust the plugin's issuer.
+- **`username`** in a user's `profile` becomes the `preferred_username` claim. Without it, `email` is used.
+- **Backend APIs**: an API that validates tokens issued by your real Keycloak rejects the tokens of this plugin. Mock the API as well, or make it trust the plugin's issuer, with [`jwt.algorithm`](#options) set to `'RS256'`.
 - **`check-sso`** redirects the whole page once to check for a session, as `keycloak-js` does in browsers that block third-party cookies. To check in an iframe instead, set both `silentCheckSsoRedirectUri` and `silentCheckSsoFallback: false`.
 - **Restarting the dev server** ends the sign-in session.
 - **Older Keycloak URLs** that include `/auth`: use `oidc({ basePath: '/auth/realms/myrealm', ...options })`.
 - **`keycloak-js` with `oidcProvider`**: use `oidc()`, and pass `checkLoginIframe: false` to `init()`.
 
-## Complete Configuration Example
-
-```typescript
-export default defineConfig({
-  plugins: [
-    oidc({
-      basePath: '/auth/oidc',
-      issuer: 'http://localhost:5173/auth/oidc',
-      users: [
-        {
-          profile: {
-            sub: '1',
-            name: 'Admin User',
-            email: 'admin@example.com',
-            email_verified: true,
-            role: 'admin',
-          },
-        },
-        {
-          profile: {
-            sub: '2',
-            name: 'Regular User',
-            email: 'user@example.com',
-            email_verified: true,
-            role: 'user',
-          },
-        },
-      ],
-      clients: [
-        {
-          client_id: 'web-app',
-          redirect_uris: [
-            'http://localhost:5173/callback',
-            'http://localhost:5173/',
-          ],
-        },
-      ],
-      jwt: {
-        algorithm: 'HS256',
-        secret: 'dev-secret-change-in-production',
-      },
-      tokenExpiration: {
-        authorizationCode: 600,
-        accessToken: 3600,
-        idToken: 3600,
-      },
-      development: {
-        enableLogging: true,
-      },
-    }),
-  ],
-})
-```
-
-## Available Endpoints
-
-When configured with `basePath: '/oidc'`, the following standard OIDC endpoints are available:
-
-| Endpoint          | Path                                | Description                             |
-| ----------------- | ----------------------------------- | --------------------------------------- |
-| **Discovery**     | `/.well-known/openid-configuration` | OIDC provider metadata                  |
-| **Authorization** | `/authorize`                        | OAuth2/OIDC authorization endpoint      |
-| **Token**         | `/token`                            | Token exchange endpoint                 |
-| **UserInfo**      | `/userinfo`                         | User profile information endpoint       |
-| **JWKS**          | `/jwks`                             | JSON Web Key Set for token verification |
-| **Login UI**      | `/login`                            | Built-in user selection page            |
-| **Logout**        | `/logout`                           | Session termination endpoint            |
-
-### Example URLs (basePath: '/oidc')
-
-```
-http://localhost:5173/oidc/.well-known/openid-configuration
-http://localhost:5173/oidc/authorize
-http://localhost:5173/oidc/token
-http://localhost:5173/oidc/userinfo
-http://localhost:5173/oidc/jwks
-http://localhost:5173/oidc/login
-http://localhost:5173/oidc/logout
-```
-
 ## Troubleshooting
 
-### `unauthorized_client` Error
-
-If you see this error, check that:
-
-1. Your application's `client_id` matches one configured in the `clients` array
-2. The `redirect_uri` in your request is listed in the client's `redirect_uris`
-
-### `invalid_request` Error
-
-Common causes:
-
-- Missing required parameters (`client_id`, `redirect_uri`, `response_type`, `code_challenge`)
-- Invalid `code_challenge` format (must be base64url-encoded, 43-128 characters)
-- `code_challenge_method` must be `'S256'` (only supported method)
-- `redirect_uri` not pre-registered for the client
-
-### PKCE Implementation Notes
-
-This plugin **requires PKCE** for all authorization flows:
-
-1. **Authorization Request** must include:
-
-   ```
-   code_challenge=<base64url-encoded-challenge>
-   code_challenge_method=S256
-   ```
-
-2. **Token Exchange** must include:
-
-   ```
-   code_verifier=<original-verifier-string>
-   ```
-
-3. **Code Challenge Generation** (client-side):
-
-   ```javascript
-   // Generate random verifier
-   const codeVerifier = generateRandomString(128)
-
-   // Create challenge
-   const codeChallenge = base64urlEncode(sha256(codeVerifier))
-   ```
-
-## Security Considerations
-
-⚠️ **Development Only**: This plugin is designed exclusively for development environments.
-
-### What's Included
-
-- ✅ PKCE (Proof Key for Code Exchange)
-- ✅ Redirect URI validation
-- ✅ State parameter validation
-- ✅ Token expiration and cleanup
-- ✅ Secure session management
-
-### What's NOT Included
-
-- ❌ Production-grade security
-- ❌ Persistent storage
-- ❌ Rate limiting
-- ❌ Advanced authentication methods
-- ❌ Multi-tenancy support
+| Error                                                            | Check                                                                                                      |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `unauthorized_client`, `invalid_client`                          | `client_id` matches an entry in `clients`                                                                  |
+| `invalid_request`: `redirect_uri not registered for this client` | `redirect_uri` matches an entry in the client's `redirect_uris`, including the port and the trailing slash |
+| `invalid_request`: `Missing required parameter: code_challenge`  | PKCE is enabled in your client library                                                                     |
 
 ## Contributing
 
-Contributions are welcome! Please read our contributing guidelines and submit pull requests to our GitHub repository.
-
-This project uses [Vite+](https://viteplus.dev/) (`vp`) as its toolchain:
-
-```bash
-vp install     # Install dependencies
-vp check       # Format, lint, and type check
-vp test        # Run tests
-vp run build   # Build the plugin
-vp run ready   # Check, test, and build in one go
-```
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md), and run `vp run ready` (check, test and build) before you open a pull request.
 
 ## License
 
-MIT License - see LICENSE file for details.
+[MIT](LICENSE)
