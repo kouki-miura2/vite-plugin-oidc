@@ -1,6 +1,6 @@
 {
   "name": "vite-plugin-oidc",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "type": "module",
   "description": "A Vite plugin that provides OIDC server functionality for local development",
   "repository": {
@@ -10,21 +10,17 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist",
-    "src/assets/templates/*.html"
+    "dist"
   ],
   "scripts": {
     "build": "tsc && npm run copy-assets",
     "copy-assets": "node -e \"const fs=require('fs'),path=require('path'); const srcDir='src/assets'; const destDir='dist/assets'; if(fs.existsSync(srcDir)){fs.cpSync(srcDir,destDir,{recursive:true})}\"",
     "dev": "tsc --watch",
     "test": "vp test --run",
-    "test:watch": "vp test",
-    "test:coverage": "vp test --coverage",
     "lint": "vp lint",
     "fmt": "vp fmt",
     "check": "vp check",
-    "ready": "vp check && vp run test && vp run build",
-    "move-tests": "node scripts/move-tests.js"
+    "ready": "vp check && vp run test && vp run build"
   },
   "keywords": [
     "vite-plugin",
