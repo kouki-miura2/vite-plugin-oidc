@@ -164,11 +164,12 @@ describe('keycloak()', () => {
     expect(fragmentOf(res).get('error')).toBe('login_required')
   })
 
-  it('should log the requested path', async () => {
+  it('should log requests with their path, and issued tokens', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    const realm = `${await start(keycloak({ realm: 'r', clients: options.clients }))}/realms/r`
+    const realm = `${await start(keycloak({ ...options, realm: 'r', development: { enableLogging: true } }))}/realms/r`
     await fetch(`${realm}/protocol/openid-connect/auth?${authorizeQuery()}`)
+    await signIn(realm)
     const output = info.mock.calls.flat().join('\n')
     info.mockRestore()
     log.mockRestore()
@@ -176,6 +177,7 @@ describe('keycloak()', () => {
     expect(output).toContain(
       '"endpoint": "/realms/r/protocol/openid-connect/auth"',
     )
+    expect(output).toContain('Token exchange successful')
   })
 
   it('should answer the third-party cookie check', async () => {
@@ -189,6 +191,30 @@ describe('keycloak()', () => {
 })
 
 describe('oidc()', () => {
+  it.each(['/', '/oidc/'])(
+    'should build URLs without a double slash for basePath %s',
+    async (basePath) => {
+      const origin = await start(oidc({ ...options, basePath }))
+      const base = origin + basePath.slice(0, -1)
+
+      const discovery = await fetch(`${base}/.well-known/openid-configuration`)
+      expect(await discovery.json()).toMatchObject({
+        issuer: base,
+        authorization_endpoint: `${base}/authorize`,
+      })
+
+      const res = await fetch(`${base}/authorize?${authorizeQuery()}`)
+      expect(res.url.startsWith(`${base}/login?return_to=`)).toBe(true)
+      expect(await res.text()).toContain('value="alice"')
+
+      const rejected = await fetch(`${base}/login`, {
+        method: 'POST',
+        body: new URLSearchParams({ sub: 'nobody' }),
+      })
+      expect(rejected.url).toBe(`${base}/login?error=Unknown%20user`)
+    },
+  )
+
   it('should not serve the Keycloak endpoints', async () => {
     const base = `${await start(oidc(options))}/oidc`
     expect((await fetch(`${base}/account`)).status).toBe(404)

@@ -97,17 +97,6 @@ export class TokenHandler {
               issuer,
             )
 
-        // Get user info for logging
-        const authCode = this.store.getAuthorizationCode(params.code)
-        if (authCode) {
-          logger.logTokenSuccess({
-            clientId: params.client_id,
-            userId: authCode.userId,
-            scope: authCode.scope,
-            requestId,
-          })
-        }
-
         // Send successful token response
         res.statusCode = 200
         res.setHeader('Content-Type', 'application/json')
@@ -229,6 +218,7 @@ export class TokenHandler {
     }
 
     this.store.storeAccessToken(accessTokenData)
+    logger.logTokenSuccess({ clientId, userId, scope })
 
     return tokenResponse
   }

@@ -227,7 +227,7 @@ export class AuthorizationHandler {
   }
 
   private redirectToLogin(res: Response, originalUrl: string): void {
-    const basePath = this.config.basePath || '/oidc'
+    const basePath = this.config.basePath ?? '/oidc'
     const loginUrl = `${basePath}/login?return_to=${encodeURIComponent(
       originalUrl,
     )}`

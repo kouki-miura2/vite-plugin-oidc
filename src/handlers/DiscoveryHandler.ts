@@ -17,7 +17,7 @@ export class DiscoveryHandler {
   constructor(config: OIDCPluginConfig, issuer: string) {
     this.config = config
     this.issuer = issuer
-    this.basePath = config.basePath || '/oidc'
+    this.basePath = config.basePath ?? '/oidc'
   }
 
   /**

@@ -70,7 +70,7 @@ export class LoginUIHandler {
 
       if (!user) {
         // Unknown user, redirect back to login with error
-        const basePath = this.config.basePath || '/oidc'
+        const basePath = this.config.basePath ?? '/oidc'
         let errorUrl = `${basePath}/login?error=${encodeURIComponent(
           'Unknown user',
         )}`
@@ -178,7 +178,7 @@ export class LoginUIHandler {
           // Fallback: redirect back to the authorization endpoint, which reports the
           // invalid request. Same-origin paths only, to avoid an open redirect.
           // return_to is relative to the plugin's mount point (basePath)
-          const basePath = (this.config.basePath || '/oidc').replace(/\/$/, '')
+          const basePath = this.config.basePath ?? '/oidc'
           res.statusCode = 302
           res.setHeader(
             'Location',

@@ -65,6 +65,8 @@ const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
     ...defaultConfig,
     ...userConfig,
   }
+  // Paths are appended to basePath, so '/' becomes ''
+  config.basePath = config.basePath.replace(/\/$/, '')
   let middleware:
     | (((req: unknown, res: unknown, next: () => void) => Promise<void>) & {
         cleanup?: () => void
@@ -97,7 +99,7 @@ const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
 
       // Create and register OIDC middleware
       middleware = createOIDCMiddleware(config) as typeof middleware
-      server.middlewares.use(config.basePath, middleware)
+      server.middlewares.use(config.basePath || '/', middleware)
 
       // Store cleanup function for buildEnd hook
       // Avoid process signal handlers that can interfere with Vite's shutdown
@@ -105,7 +107,7 @@ const oidcPlugin = (userConfig: OIDCPluginConfig = {}): Plugin => {
 
       if (config.development?.enableLogging) {
         console.log(
-          `[vite-plugin-oidc] Ready at ${config.basePath} (discovery: ${config.basePath}/.well-known/openid-configuration)`,
+          `[vite-plugin-oidc] Ready at ${config.basePath || '/'} (discovery: ${config.basePath}/.well-known/openid-configuration)`,
         )
       }
     },
