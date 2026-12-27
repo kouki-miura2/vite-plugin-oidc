@@ -140,6 +140,24 @@ describe('keycloak()', () => {
     )
   })
 
+  it('should return the claims of the access token from UserInfo', async () => {
+    const realm = `${await start(keycloak({ realm: 'r', ...options }))}/realms/r`
+    const { access_token } = await signIn(realm)
+
+    const res = await fetch(`${realm}/protocol/openid-connect/userinfo`, {
+      headers: { Authorization: `Bearer ${access_token}` },
+    })
+    const claims = {
+      sub: 'alice',
+      preferred_username: 'alice1',
+      given_name: 'Alice',
+      email: 'alice@example.com',
+      realm_access: { roles: ['admin'] },
+    }
+    expect(await res.json()).toEqual(claims)
+    expect(jwt.decode(access_token)).toMatchObject(claims)
+  })
+
   it('should return the profile keycloak-js loads from /account', async () => {
     const realm = `${await start(keycloak({ realm: 'r', ...options }))}/realms/r`
     const { access_token } = await signIn(realm)

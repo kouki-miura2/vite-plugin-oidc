@@ -153,18 +153,18 @@ After logout, the plugin redirects only to an origin that appears in `redirect_u
 
 ## Supported OIDC Features
 
-| Feature               | Supported                                                                                     |
-| --------------------- | --------------------------------------------------------------------------------------------- |
-| Flow                  | Authorization Code (`response_type=code`) with PKCE. `code_challenge_method=S256` is required |
-| Response modes        | `query` (default), `fragment`                                                                 |
-| Silent sign-in        | `prompt=none`                                                                                 |
-| Grant types           | `authorization_code`, `refresh_token` (refresh tokens are valid for 24 hours)                 |
-| Client authentication | `none` (public clients)                                                                       |
-| Scopes                | `openid` (adds an ID token), `profile`, `email`. Other scopes are accepted and add no claims  |
+| Feature               | Supported                                                                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Flow                  | Authorization Code (`response_type=code`) with PKCE. `code_challenge_method=S256` is required                                                               |
+| Response modes        | `query` (default), `fragment`                                                                                                                               |
+| Silent sign-in        | `prompt=none`                                                                                                                                               |
+| Grant types           | `authorization_code`, `refresh_token` (refresh tokens are valid for 24 hours)                                                                               |
+| Client authentication | `none` (public clients)                                                                                                                                     |
+| Scopes                | `openid` (adds an ID token), `profile`, `email`. Other scopes are accepted and add no claims. `keycloak()` always includes the `profile` and `email` claims |
 
-Custom claims are included in the access token, the ID token and the UserInfo response, whatever the scope.
+The access token, the ID token and the UserInfo response contain the same user claims. Custom claims are always included, whatever the scope.
 
-**Not supported**: Implicit and Hybrid Flow, session monitoring in an iframe (`monitorSession` in `oidc-client-ts`), token revocation, DPoP, and `POST` requests to the authorization, UserInfo and logout endpoints.
+**Not supported**: Implicit and Hybrid Flow, session monitoring in an iframe (`monitorSession` in `oidc-client-ts`), `prompt=login` (sign out to switch users), token revocation, DPoP, and `POST` requests to the authorization, UserInfo and logout endpoints.
 
 ### Endpoints
 

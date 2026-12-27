@@ -193,9 +193,9 @@ export class TokenService {
   }
 
   /**
-   * Build access and ID token claims based on requested scope
+   * Build the claims of the tokens and the UserInfo response from the scope
    */
-  private buildUserClaims(
+  buildUserClaims(
     userProfile?: UserProfile,
     scope?: string,
   ): Record<string, unknown> {
