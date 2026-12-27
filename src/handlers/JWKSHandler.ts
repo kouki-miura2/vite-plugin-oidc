@@ -7,6 +7,7 @@ import crypto from 'crypto'
 import type { Request, Response } from '../types/handlers.js'
 import type { JWKSDocument, JWK } from '../types/oidc.js'
 import type { OIDCPluginConfig } from '../types/config.js'
+import { getKeyId } from '../utils/JWTUtil.js'
 
 export class JWKSHandler {
   private config: OIDCPluginConfig
@@ -74,7 +75,7 @@ export class JWKSHandler {
         kty: 'oct', // Octet sequence (symmetric key)
         use: 'sig', // Signature use
         alg: 'HS256',
-        kid: this.generateKeyId('HS256'),
+        kid: getKeyId('HS256', secret),
         k: this.base64UrlEncode(Buffer.from(secret, 'utf8')),
       })
     } else if (algorithm === 'RS256') {
@@ -90,7 +91,7 @@ export class JWKSHandler {
         kty: 'RSA',
         use: 'sig',
         alg: 'RS256',
-        kid: this.generateKeyId('RS256'),
+        kid: getKeyId('RS256', publicKey),
         ...jwk,
       })
     }
@@ -132,20 +133,6 @@ export class JWKSHandler {
         }`,
       )
     }
-  }
-
-  /**
-   * Generate a key ID for the JWK
-   */
-  private generateKeyId(algorithm: string): string {
-    const timestamp = Date.now()
-    const hash = crypto
-      .createHash('sha256')
-      .update(`${algorithm}-${timestamp}`)
-      .digest('hex')
-      .substring(0, 8)
-
-    return `${algorithm.toLowerCase()}-${hash}`
   }
 
   /**

@@ -3,6 +3,7 @@
  * Supports HS256 algorithm for development use
  */
 
+import { createHash } from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import type {
   JWTPayload,
@@ -11,6 +12,12 @@ import type {
   TokenGenerationOptions,
   JWTConfig,
 } from '../types/index.js'
+
+/**
+ * Key ID shared by the token header and JWKS. Changes only with the key.
+ */
+export const getKeyId = (algorithm: string, key: string): string =>
+  `${algorithm.toLowerCase()}-${createHash('sha256').update(key).digest('hex').slice(0, 8)}`
 
 export class JWTUtil {
   private config: Required<JWTConfig>
@@ -53,16 +60,13 @@ export class JWTUtil {
       ...options.additionalClaims,
     }
 
-    const signOptions: jwt.SignOptions = {
-      algorithm: this.config.algorithm,
-    }
+    const { algorithm, secret, privateKey, publicKey } = this.config
+    const isHS256 = algorithm === 'HS256'
 
-    const secret =
-      this.config.algorithm === 'HS256'
-        ? this.config.secret
-        : this.config.privateKey
-
-    return jwt.sign(payload, secret, signOptions)
+    return jwt.sign(payload, isHS256 ? secret : privateKey, {
+      algorithm,
+      keyid: getKeyId(algorithm, isHS256 ? secret : publicKey),
+    })
   }
 
   /**

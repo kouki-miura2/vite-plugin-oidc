@@ -100,19 +100,19 @@ See [Keycloak Support](#keycloak-support) for roles and what is covered.
 
 ### Options
 
-| Option                              | Default                                                                | Description                                                                    |
-| ----------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `basePath`                          | `'/oidc'`                                                              | Base path of the endpoints. `keycloak()` takes `realm` instead                 |
-| `issuer`                            | Request origin + `basePath`                                            | Issuer URL. By default it follows the protocol, host and port the browser used |
-| `users`                             | `[{ profile: { sub: 'johndoe' } }]`                                    | [Test users](#users)                                                           |
-| `clients`                           | `[{ client_id: 'my-app', redirect_uris: ['http://localhost:5173/'] }]` | [Registered clients](#clients)                                                 |
-| `jwt.algorithm`                     | `'HS256'`                                                              | `'HS256'` or `'RS256'`                                                         |
-| `jwt.secret`                        | `'dev-secret-key-change-in-production'`                                | Signing secret for HS256                                                       |
-| `jwt.privateKey`, `jwt.publicKey`   | -                                                                      | PEM keys, required for RS256                                                   |
-| `tokenExpiration.authorizationCode` | `600`                                                                  | Lifetime in seconds                                                            |
-| `tokenExpiration.accessToken`       | `3600`                                                                 | Lifetime in seconds                                                            |
-| `tokenExpiration.idToken`           | `3600`                                                                 | Lifetime in seconds                                                            |
-| `development.enableLogging`         | `true`                                                                 | Log requests to the console                                                    |
+| Option                              | Default                                                                | Description                                                                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `basePath`                          | `'/oidc'`                                                              | Base path of the endpoints. `keycloak()` takes `realm` instead                                                                    |
+| `issuer`                            | Request origin + `basePath`                                            | Issuer URL, also used to build the endpoint URLs in Discovery. By default it follows the protocol, host and port the browser used |
+| `users`                             | `[{ profile: { sub: 'johndoe' } }]`                                    | [Test users](#users)                                                                                                              |
+| `clients`                           | `[{ client_id: 'my-app', redirect_uris: ['http://localhost:5173/'] }]` | [Registered clients](#clients)                                                                                                    |
+| `jwt.algorithm`                     | `'HS256'`                                                              | `'HS256'`, or `'RS256'` if a backend verifies the tokens with JWKS                                                                |
+| `jwt.secret`                        | `'dev-secret-key-change-in-production'`                                | Signing secret for HS256                                                                                                          |
+| `jwt.privateKey`, `jwt.publicKey`   | -                                                                      | PEM keys, required for RS256                                                                                                      |
+| `tokenExpiration.authorizationCode` | `600`                                                                  | Lifetime in seconds                                                                                                               |
+| `tokenExpiration.accessToken`       | `3600`                                                                 | Lifetime in seconds                                                                                                               |
+| `tokenExpiration.idToken`           | `3600`                                                                 | Lifetime in seconds                                                                                                               |
+| `development.enableLogging`         | `true`                                                                 | Log requests to the console                                                                                                       |
 
 Setting `users`, `clients`, `jwt` or `development` replaces its default as a whole. For example, `jwt` always needs `secret` or the RS256 keys, and `development: {}` turns logging off.
 

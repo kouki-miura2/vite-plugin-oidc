@@ -2,6 +2,7 @@
  * Runs the plugin in a real Vite dev server and speaks HTTP to it
  */
 
+import { createPublicKey, generateKeyPairSync } from 'node:crypto'
 import { createServer as createHttpServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import jwt from 'jsonwebtoken'
@@ -178,6 +179,35 @@ describe('keycloak()', () => {
       '"endpoint": "/realms/r/protocol/openid-connect/auth"',
     )
     expect(output).toContain('Token exchange successful')
+  })
+
+  it('should sign RS256 tokens with the key that JWKS lists', async () => {
+    const keys = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    })
+    const realm = `${await start(
+      keycloak({
+        ...options,
+        realm: 'r',
+        jwt: { algorithm: 'RS256', ...keys },
+      }),
+    )}/realms/r`
+    const { access_token } = await signIn(realm)
+
+    const jwks = (await (await fetch(`${realm}/jwks`)).json()) as {
+      keys: Record<string, string>[]
+    }
+    const kid = jwt.decode(access_token, { complete: true })?.header.kid
+    const key = jwks.keys.find((k) => k.kid === kid)!
+    expect(key).toBeDefined()
+    expect(
+      jwt.verify(access_token, createPublicKey({ key, format: 'jwk' }), {
+        algorithms: ['RS256'],
+        issuer: realm,
+      }),
+    ).toMatchObject({ sub: 'alice' })
   })
 
   it('should answer the third-party cookie check', async () => {
