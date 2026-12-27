@@ -177,22 +177,22 @@ Paths are relative to `basePath`, for example `http://localhost:5173/oidc/author
 | Token         | `/token`                            | `/protocol/openid-connect/token`    |
 | UserInfo      | `/userinfo`                         | `/protocol/openid-connect/userinfo` |
 | Logout        | `/logout`                           | `/protocol/openid-connect/logout`   |
-| JWKS          | `/jwks`                             | Same                                |
+| JWKS          | `/jwks`                             | `/protocol/openid-connect/certs`    |
 | Login page    | `/login`                            | Same                                |
 
 ## Keycloak Support
 
 `keycloak({ realm, ...options })` takes the same options as `oidc()`, except that `realm` replaces `basePath`. It serves the endpoints under `/realms/{realm}`, where `keycloak-js` expects them.
 
-| `keycloak-js`                                   | Supported                |
-| ----------------------------------------------- | ------------------------ |
-| `init()` with `login-required` or `check-sso`   | ✅                       |
-| `login()`, `logout()`, `updateToken()`          | ✅                       |
-| `hasRealmRole()`, `hasResourceRole()`           | ✅ See the example below |
-| `loadUserInfo()`, `loadUserProfile()`           | ✅                       |
-| `register()`, `accountManagement()`, `idpHint`  | ❌                       |
-| Authorization Services (`keycloak-authz`), DPoP | ❌                       |
-| Detecting a logout in another tab               | ❌                       |
+| `keycloak-js`                                                                | Supported                |
+| ---------------------------------------------------------------------------- | ------------------------ |
+| `init()` with `login-required` or `check-sso`                                | ✅                       |
+| `login()`, `logout()`, `updateToken()`                                       | ✅                       |
+| `hasRealmRole()`, `hasResourceRole()`                                        | ✅ See the example below |
+| `loadUserInfo()`, `loadUserProfile()`                                        | ✅                       |
+| `register()`, `accountManagement()`, `idpHint`, `login({ prompt: 'login' })` | ❌                       |
+| Authorization Services (`keycloak-authz`), DPoP                              | ❌                       |
+| Detecting a logout in another tab                                            | ❌                       |
 
 To test roles, add them to a user:
 
@@ -213,7 +213,7 @@ Good to know:
 
 - **`username`** in a user's `profile` becomes the `preferred_username` claim. Without it, `email` is used.
 - **Backend APIs**: an API that validates tokens issued by your real Keycloak rejects the tokens of this plugin. Mock the API as well, or make it trust the plugin's issuer, with [`jwt.algorithm`](#options) set to `'RS256'`.
-- **`check-sso`** redirects the whole page once to check for a session, as `keycloak-js` does in browsers that block third-party cookies. To check in an iframe instead, set both `silentCheckSsoRedirectUri` and `silentCheckSsoFallback: false`.
+- **`check-sso`** redirects the whole page once to check for a session, as `keycloak-js` does in browsers that block third-party cookies. To check in an iframe instead, set both `silentCheckSsoRedirectUri` and `silentCheckSsoFallback: false`. The client's `redirect_uris` must allow that URI, or `init()` never finishes.
 - **Restarting the dev server** ends the sign-in session.
 - **Older Keycloak URLs** that include `/auth`: use `oidc({ basePath: '/auth/realms/myrealm', ...options })`.
 - **`keycloak-js` with `oidcProvider`**: use `oidc()`, and pass `checkLoginIframe: false` to `init()`.

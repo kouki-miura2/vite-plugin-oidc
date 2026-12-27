@@ -214,7 +214,11 @@ describe('keycloak()', () => {
     )}/realms/r`
     const { access_token } = await signIn(realm)
 
-    const jwks = (await (await fetch(`${realm}/jwks`)).json()) as {
+    const discovery = await fetch(`${realm}/.well-known/openid-configuration`)
+    const jwksUri = `${realm}/protocol/openid-connect/certs`
+    expect(await discovery.json()).toMatchObject({ jwks_uri: jwksUri })
+
+    const jwks = (await (await fetch(jwksUri)).json()) as {
       keys: Record<string, string>[]
     }
     const kid = jwt.decode(access_token, { complete: true })?.header.kid

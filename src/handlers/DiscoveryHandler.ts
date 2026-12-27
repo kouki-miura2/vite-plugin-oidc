@@ -76,13 +76,16 @@ export class DiscoveryHandler {
     const logoutEndpoint = isKeycloakMode
       ? KEYCLOAK_ENDPOINTS.LOGOUT
       : '/logout'
+    const jwksEndpoint = isKeycloakMode
+      ? KEYCLOAK_ENDPOINTS.JWKS
+      : ENDPOINTS.JWKS
 
     return {
       issuer,
       authorization_endpoint: `${baseUrl}${authEndpoint}`,
       token_endpoint: `${baseUrl}${tokenEndpoint}`,
       userinfo_endpoint: `${baseUrl}${userinfoEndpoint}`,
-      jwks_uri: `${baseUrl}${ENDPOINTS.JWKS}`,
+      jwks_uri: `${baseUrl}${jwksEndpoint}`,
       response_types_supported: [...SUPPORTED.RESPONSE_TYPES],
       grant_types_supported: [...SUPPORTED.GRANT_TYPES],
       code_challenge_methods_supported: [...SUPPORTED.CODE_CHALLENGE_METHODS],

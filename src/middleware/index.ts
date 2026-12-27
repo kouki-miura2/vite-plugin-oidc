@@ -64,13 +64,14 @@ export const createOIDCMiddleware = (config: Required<OIDCPluginConfig>) => {
   const issueToken: Handler = (req, res) => token.handleToken(req, res)
   const getUserInfo: Handler = (req, res) => userInfo.handleUserInfo(req, res)
   const endSession: Handler = (req, res) => logout.handleLogout(req, res)
+  const getKeys: Handler = (req, res) => jwks.handleJWKS(req, res)
 
   // Path -> HTTP method -> handler
   const routes: Record<string, Record<string, Handler>> = {
     '/.well-known/openid-configuration': {
       GET: (req, res) => discovery.handleDiscovery(req, res),
     },
-    '/jwks': { GET: (req, res) => jwks.handleJWKS(req, res) },
+    '/jwks': { GET: getKeys },
     '/authorize': { GET: authorize },
     '/login': {
       GET: (req, res) => loginUI.handleLoginPage(req, res),
@@ -88,6 +89,7 @@ export const createOIDCMiddleware = (config: Required<OIDCPluginConfig>) => {
       [KEYCLOAK_ENDPOINTS.TOKEN]: { POST: issueToken },
       [KEYCLOAK_ENDPOINTS.USERINFO]: { GET: getUserInfo },
       [KEYCLOAK_ENDPOINTS.LOGOUT]: { GET: endSession },
+      [KEYCLOAK_ENDPOINTS.JWKS]: { GET: getKeys },
       // loadUserProfile()
       '/account': {
         GET: (req, res) =>

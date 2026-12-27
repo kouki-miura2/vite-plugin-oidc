@@ -18,6 +18,7 @@ export const KEYCLOAK_ENDPOINTS = {
   TOKEN: '/protocol/openid-connect/token',
   USERINFO: '/protocol/openid-connect/userinfo',
   LOGOUT: '/protocol/openid-connect/logout',
+  JWKS: '/protocol/openid-connect/certs',
 } as const
 
 // OIDC error codes
